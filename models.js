@@ -31,26 +31,37 @@ function headGB(c) {
   return g;
 }
 function makeKart(ci) {
-  const c = CHARS[ci], G = new THREE.Group(), body = new THREE.Group(), g = new GB(), k = c.kart, D = 0x33343e, L = 0xd8dbe2;
+  const c = CHARS[ci], fast = c.type === "fast", nimble = c.type === "turn", Y = 0xffce28, G = new THREE.Group(), body = new THREE.Group(), g = new GB(), k = c.kart, D = 0x33343e, L = 0xd8dbe2;
   g.box(1.9, .34, 1.35, k, [0, .42, .05], 0, [.86, .8]); g.box(2.02, .1, 1.5, 0xffe14a, [0, .27, .05]); // cutting deck
   g.box(.7, .34, .5, D, [-1.12, .42, .1], [0, 0, .2]); // grass chute
   g.box(.95, .3, 2.5, D, [0, .62, 0]); // frame
   g.box(1.02, .62, 1.15, k, [0, .98, .92], 0, [.82, .86, -.04]); g.box(.72, .4, .08, D, [0, .94, 1.5]); for (const x of [-.22, 0, .22]) g.box(.07, .36, .1, L, [x, .94, 1.52]);
   for (const x of [-1, 1]) g.ball(.15, 0xfff4b0, [x * .4, 1.12, 1.44], [1, 1, .7], [6, 5]);
   g.box(.2, .03, 1.0, 0xffffff, [0, 1.3, .9], [.02, 0, 0]);
-  g.cyl(.08, .08, .8, 6, L, [.42, 1.5, .62]); g.cyl(.12, .09, .16, 6, D, [.42, 1.92, .62]); // exhaust
+  let pipes; // where the smoke comes out: [x, y, z]
+  if (fast) { // two fat exhausts sweeping up behind the seat, and a wing over them
+    pipes = [[-.5, 1.62, -2.02], [.5, 1.62, -2.02]]; g.box(1.05, .5, .62, D, [0, 1.0, -1.3], 0, [.86, .86]); g.box(.7, .16, .5, L, [0, 1.3, -1.3]);
+    for (const x of [-1, 1]) { g.ball(.2, 0xaeb4be, [x * .46, 1.12, -1.3], [1, 1, 1], [7, 5]); g.cyl(.15, .15, .55, 8, 0xaeb4be, [x * .48, 1.2, -1.5], [-1.1, 0, 0]); g.cyl(.24, .17, .52, 9, L, [x * .5, 1.45, -1.83], [-.95, 0, 0]); g.cyl(.17, .17, .04, 9, 0x1c1a22, [x * .5, 1.61, -2.05], [-.95, 0, 0]); g.box(.12, .95, .24, k, [x * .3, 1.72, -1.28], [-.16, 0, 0]); }
+    g.box(2.05, .13, .66, k, [0, 2.2, -1.42], [.14, 0, 0]); for (const x of [-1, 1]) g.box(.1, .46, .82, k, [x * 1.04, 2.2, -1.42]); g.box(1.9, .05, .12, 0xffffff, [0, 2.24, -1.72], [.14, 0, 0]);
+  } else if (nimble) { // a tall stack, a roll bar, and the front suspension on show
+    pipes = [[.5, 2.3, .72]]; g.cyl(.1, .1, 1.05, 8, L, [.5, 1.65, .72]); g.cyl(.15, .15, .2, 8, D, [.5, 2.16, .72]); g.cyl(.18, .18, .07, 8, D, [.5, 2.26, .72]);
+    for (const x of [-1, 1]) { g.cyl(.075, .075, 1.05, 6, Y, [x * .56, 1.5, -1.12]); g.ball(.09, Y, [x * .5, 2.05, -1.12], [1, 1, 1], [6, 5]); g.cyl(.06, .06, .8, 6, Y, [x * .56, 1.35, -1.42], [.65, 0, 0]); } g.cyl(.075, .075, 1.02, 6, Y, [0, 2.06, -1.12], [0, 0, Math.PI / 2]);
+    g.cyl(.075, .075, 1.5, 6, Y, [0, .38, 1.2], [0, 0, Math.PI / 2]); for (const x of [-1, 1]) { g.cyl(.1, .1, .26, 7, 0x8a919e, [x * .56, .38, 1.2], [0, 0, Math.PI / 2]); g.cyl(.05, .05, .62, 5, 0x8a919e, [x * .6, .72, 1.08], [0, 0, x * .3]); for (let i = 0; i < 4; i++) g.add(new THREE.TorusGeometry(.115, .035, 4, 8), Y, [x * (.66 - i * .035), .54 + i * .12, 1.08], [Math.PI / 2, x * .3, 0], [1, 1, 1], .1); }
+  } else { pipes = [[.42, 2, .62]]; g.cyl(.08, .08, .8, 6, L, [.42, 1.5, .62]); g.cyl(.12, .09, .16, 6, D, [.42, 1.92, .62]); } // exhaust
   g.box(.9, .16, .72, D, [0, .92, -.5]); g.box(.9, .66, .16, D, [0, 1.26, -.88], [-.15, 0, 0]);
   for (const x of [-1, 1]) g.box(.42, .14, .95, k, [x * .82, 1.0, -.72], 0, [1, .8]); // fenders
   g.cyl(.05, .05, .7, 5, D, [0, 1.25, .3], [-.6, 0, 0]); g.add(new THREE.TorusGeometry(.26, .06, 5, 9), D, [0, 1.52, .1], [1.0, 0, 0]);
-  g.box(1.25, .86, .72, 0xf2e6c4, [0, 1.12, -1.36], 0, [.86, .8]); g.box(1.3, .12, .78, k, [0, 1.52, -1.36]); g.box(.7, .34, .06, 0xffffff, [0, 1.14, -1.74]); g.box(.5, .2, .08, k, [0, 1.14, -1.75]); // clippings bag
+  if (nimble) { g.box(1.3, .56, .62, k, [0, 1.0, -1.44], 0, [.9, .86]); g.box(1.2, .07, .56, D, [0, 1.3, -1.44]); g.box(.62, .3, .06, 0xffffff, [0, 1.0, -1.76]); g.box(.42, .16, .08, k, [0, 1.0, -1.77]); } // a small toolbox keeps the tail light
+  else if (fast) { g.box(.62, .3, .06, 0xffffff, [0, .98, -1.62]); g.box(.42, .16, .08, k, [0, .98, -1.63]); }
+  else { g.box(1.25, .86, .72, 0xf2e6c4, [0, 1.12, -1.36], 0, [.86, .8]); g.box(1.3, .12, .78, k, [0, 1.52, -1.36]); g.box(.7, .34, .06, 0xffffff, [0, 1.14, -1.74]); g.box(.5, .2, .08, k, [0, 1.14, -1.75]); } // clippings bag
   // driver
   g.ball(.42, c.shirt, [0, 1.36, -.48], [1, 1.1, .85]); for (const x of [-1, 1]) { g.cyl(.11, .11, .62, 5, c.fur, [x * .36, 1.5, -.18], [1.25, 0, x * .35]); g.ball(.14, 0xffffff, [x * .24, 1.56, .08], [1, 1, 1], [5, 4]); g.box(.2, .2, .55, 0x3a5a9a, [x * .24, 1.04, -.08]); g.box(.22, .2, .34, 0x6a3a1c, [x * .24, .9, .26]); }
   body.add(g.mesh());
   const head = headGB(c).mesh(); head.position.set(0, 2.12, -.42); head.scale.setScalar(1.12); body.add(head); G.add(body);
-  const wheels = []; for (const [x, z, r, w] of [[-.82, .98, .36, .34], [.82, .98, .36, .34], [-.95, -.74, .58, .46], [.95, -.74, .58, .46]]) { const q = new GB(); q.cyl(r, r, w, 9, D, [0, 0, 0], [0, 0, Math.PI / 2]); q.cyl(r * .55, r * .55, w + .06, 7, 0xffe14a, [0, 0, 0], [0, 0, Math.PI / 2]); q.box(w + .08, r * .24, r * .9, D, [0, 0, 0]); const h = new THREE.Group(), m = q.mesh(); h.add(m); h.position.set(x, r, z); h.r = r; h.spin = m; G.add(h); wheels.push(h); }
+  const wheels = []; const fx = nimble ? .93 : .82, fz = nimble ? 1.16 : .98, rw = fast ? .58 : .46; for (const [x, z, r, w] of [[-fx, fz, .36, .34], [fx, fz, .36, .34], [-.95, -.74, .58, rw], [.95, -.74, .58, rw]]) { const q = new GB(); q.cyl(r, r, w, 9, D, [0, 0, 0], [0, 0, Math.PI / 2]); q.cyl(r * .55, r * .55, w + .06, 7, 0xffe14a, [0, 0, 0], [0, 0, Math.PI / 2]); q.box(w + .08, r * .24, r * .9, D, [0, 0, 0]); const h = new THREE.Group(), m = q.mesh(); h.add(m); h.position.set(x, r, z); h.r = r; h.spin = m; G.add(h); wheels.push(h); }
   const sh = new THREE.Mesh(new THREE.CircleGeometry(1.5, 10), makeMat(TX.white, { alpha: .34, lit: 0, vc: false })); sh.material.uniforms.uTint.value = new THREE.Color(0, 0, .04); sh.material.polygonOffset = true; sh.material.polygonOffsetFactor = -4; sh.material.polygonOffsetUnits = -4; sh.geometry.rotateX(-Math.PI / 2); sh.geometry.scale(.95, 1, 1.25); sh.renderOrder = 1;
   const sm = makeMat(TX.white, { alpha: .34, add: true, lit: 1, fog: 0, vc: false }); sm.uniforms.uTint.value.set(0x4ab8ff); const shield = new THREE.Mesh(new THREE.IcosahedronGeometry(2.3, 1), sm); shield.position.y = 1.1; shield.visible = false; G.add(shield);
-  return { G, body, head, wheels, sh, shield };
+  return { G, body, head, wheels, sh, shield, pipes };
 }
 const RAKE = (() => { const g = new GB(); g.cyl(.08, .08, 3, 5, 0xc88a4c, [0, .14, -.6], [Math.PI / 2, 0, 0]); g.box(1.5, .14, .16, 0xe23a2e, [0, .14, .95]); for (let i = 0; i < 6; i++) g.cone(.07, .55, 4, 0xd8dbe2, [-.65 + i * .26, .4, .98]); return g.geo(); })();
 const ROCKET = (() => { const g = new GB(); g.cyl(.42, .42, 1.5, 8, 0x2f6fd0, [0, 0, -.3], [Math.PI / 2, 0, 0]); g.ball(.46, 0xf3b88c, [0, 0, .5]); g.ball(.4, 0xffffff, [0, -.22, .6], [1, .9, 1]); g.cone(.48, 1.2, 8, 0xe23a2e, [0, .1, 1.15], [Math.PI / 2 - .1, 0, 0]); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; g.box(.08, .6, .5, 0xffd21f, [Math.sin(a) * -.55, Math.cos(a) * .55, -.85], [0, 0, a]); } g.cyl(.3, .4, .3, 8, 0x33343e, [0, 0, -1.15], [Math.PI / 2, 0, 0]); return g.geo(); })();
