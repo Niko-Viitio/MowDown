@@ -26,8 +26,8 @@ const S = { net: null, host: false, hs: null, code: "", joined: 0, seen: {}, ev:
 const me = () => S.net ? S.net.id : "me";
 const isBot = k => !k.owner, mine = k => k.owner ? k.owner === me() : (S.host || G.attract);
 
-function mkKart(i, slot) {
-  const m = makeKart(slot[3]); scene.add(m.G, m.sh); const row = Math.floor(i / 2), s = LEN - 4 - row * 3.4 - (i & 1) * 1.6, lat = i & 1 ? 3.6 : -3.6, q = T.at(s);
+function mkKart(i, slot, g = i) { // g: place on the starting grid, 0 at the front
+  const m = makeKart(slot[3]); scene.add(m.G, m.sh); const row = Math.floor(g / 2), s = LEN - 4 - row * 3.4 - (g & 1) * 1.6, lat = g & 1 ? 3.6 : -3.6, q = T.at(s);
   return { i, owner: slot[0], lp: slot[1], name: slot[2], ch: slot[3], m, x: q.x + q.rx * lat, z: q.z + q.rz * lat, y: q.y, yaw: Math.atan2(q.tx, q.tz), mv: Math.atan2(q.tx, q.tz), sp: 0, vy: 0, vyG: 0, s, lat, q, prog: s - LEN, ground: true, airT: 0, hop: false, armed: false,
     drift: 0, meter: 0, chain: 0, slideKey: "", boost: 0, shield: 0, ju: false, inv: 0, st: 0, stT: 0, item: 0, roll: 0, clov: 0, kos: 0, fin: 0, steer: 0, cutT: 0, px: 0, pz: 0, vis: 0, pitch: 0, rollA: 0, squash: 0, pa: false, pb: false, pi: false, lane: (i % 3 - 1) * 3, trick: 0, trT: 0, trN: 0, aiT: 2 + Math.random() * 3, aiB: 3, hopCd: 6 + Math.random() * 3, stompCd: 0, bees: 0, beeHop: 0, beeJu: 0, beeBy: -1, big: 0, bigS: 0, cloak: 0, sqT: 0, gasT: 0, net: null, I: { steer: 0 }, flags: 0, rank: i + 1, lastLap: 0 };
 }
@@ -37,7 +37,7 @@ const statOf = k => TYPES[CHARS[k.ch].type];
 function clearRace() { for (const k of G.karts) scene.remove(k.m.G, k.m.sh); for (const r of G.rockets) scene.remove(r.m); for (const r of G.rakes) scene.remove(r.m); for (const p of G.patches) dropPatch(p); for (const h of G.hives) scene.remove(h.m, h.sw); for (const m of G.moles) scene.remove(m.m); G.moles = []; G.rex = null; if (world?.rex) world.rex.visible = false; for (const f of G.fx) scene.remove(f.m); G.patches = []; G.hives = []; G.karts = []; G.rockets = []; G.rakes = []; G.fx = []; }
 function startRace(hs, attract) {
   clearRace(); setLevel(clamp(hs.m | 0, 0, LEVELS.length - 1)); Grass.reset(); T.crates.forEach(c => c.t = 0); T.clovers.forEach(c => c.t = 0); T.secrets.forEach(c => c.open = false);
-  if (attract) Snd.menu(); else Snd.song(LV); G.attract = !!attract; G.raceId = hs.id; G.t = hs.t; G.laps = hs.lp; G.diff = hs.d; G.on = true; G.paused = false; G.cd = 9; G.doneT = 0; G.watch = null; $("res").classList.remove("left"); G.karts = hs.sl.map((s, i) => { const k = mkKart(i, s); if (s[0] === me() && s[4] != null) dropIn(k, s[4]); return k; }); refreshLocals();
+  if (attract) Snd.menu(); else Snd.song(LV); G.attract = !!attract; G.raceId = hs.id; G.t = hs.t; G.laps = hs.lp; G.diff = hs.d; G.on = true; G.paused = false; G.cd = 9; G.doneT = 0; G.watch = null; $("res").classList.remove("left"); G.karts = hs.sl.map((s, i) => { const k = mkKart(i, s, hs.cup?.grid ? hs.cup.grid.indexOf(i) : i); if (s[0] === me() && s[4] != null) dropIn(k, s[4]); return k; }); refreshLocals();
   document.body.classList.toggle("racing", !attract); $("menu").hidden = !attract; $("huds").hidden = !!attract; $("res").hidden = true; $("feed").replaceChildren(); if (hs.cup && !attract) feed(`Cup race ${hs.cup.i} of ${hs.cup.n}`);
   $("touch").hidden = !(!attract && matchMedia("(pointer:coarse)").matches); document.body.classList.toggle("touch", !$("touch").hidden);
 }
@@ -54,7 +54,7 @@ function makeSlots() {
   hum.length = Math.min(hum.length, 8); const used = new Set(hum.map(h => h[3])), free = CHARS.map((_, i) => i).filter(i => !used.has(i)); const sl = []; while (sl.length + hum.length < 8) { const c = free.length ? free.shift() : sl.length; sl.push(["", 0, CHARS[c].n, c]); } return [...sl, ...hum];
 }
 // ---- cups: a run of 3, 4 or 6 levels, none of them twice. The eight slots stay as they are for the whole cup, so points are kept per
-// slot (hs.cup.pts). When a race is settled its order goes into hs.cup.last; after the final one hs.cup.over puts up the standings.
+// slot (hs.cup.pts), and the next race lines up in the order the last one ended (hs.cup.grid, winner in front). When a race is settled its order goes into hs.cup.last; after the final one hs.cup.over puts up the standings.
 const PTS = [10, 8, 6, 5, 4, 3, 2, 1], STAND_T = 8;
 const cupNow = () => !G.attract && S.hs?.id === G.raceId && S.hs.cup || null, cupOver = () => !!cupNow()?.over, lastRace = c => !!c && c.i >= c.n;
 const standings = c => c.pts.map((_, i) => i).sort((a, b) => c.pts[b] - c.pts[a] || (c.last ? c.last.indexOf(a) - c.last.indexOf(b) : a - b));
@@ -63,8 +63,8 @@ function keepSlots(old) { // same line-up again: leavers' mowers go to bots, and
   const P = people(), ids = new Set(P.map(q => q.id)), sl = old.sl.map(s => [ids.has(s[0]) ? s[0] : "", s[1], s[2], s[3]]), low = standings(old.cup).reverse();
   for (const q of P) for (let k = 0; k < (q.p.np === 2 ? 2 : 1); k++) if (!sl.some(s => s[0] === q.id && s[1] === k)) { const i = low.find(i => !sl[i][0]); if (i !== undefined) sl[i] = [q.id, k, k ? "Player 2" : cleanName(q.p.n), (k ? q.p.c2 : q.p.c) & 7]; } return sl;
 }
-function cleanCup(c) { if (!c || !Array.isArray(c.pts) || !Array.isArray(c.used)) return null; const ok = Array.isArray(c.last) && c.last.length === 8 && new Set(c.last).size === 8 && c.last.every(i => Number.isInteger(i) && i >= 0 && i < 8); return { n: clamp(c.n | 0, 1, 6), i: clamp(c.i | 0, 1, 6), used: c.used.slice(0, 6).filter(i => LEVELS[i]), pts: Array.from({ length: 8 }, (_, i) => clamp(c.pts[i] | 0, 0, 99)), last: ok ? c.last : null, over: c.over ? 1 : 0 }; }
-function hostStart(next) { const old = next && S.hs?.cup ? S.hs : null, cup = old ? { ...old.cup, i: old.cup.i + 1, used: [...old.cup.used, Opt.lv], last: null } : !next && Opt.cup ? { n: Opt.cup, i: 1, used: [Opt.lv], pts: Array(8).fill(0), last: null, over: 0 } : null;
+function cleanCup(c) { if (!c || !Array.isArray(c.pts) || !Array.isArray(c.used)) return null; const order = a => Array.isArray(a) && a.length === 8 && new Set(a).size === 8 && a.every(i => Number.isInteger(i) && i >= 0 && i < 8) ? a : null; return { n: clamp(c.n | 0, 1, 6), i: clamp(c.i | 0, 1, 6), used: c.used.slice(0, 6).filter(i => LEVELS[i]), pts: Array.from({ length: 8 }, (_, i) => clamp(c.pts[i] | 0, 0, 99)), last: order(c.last), grid: order(c.grid), over: c.over ? 1 : 0 }; }
+function hostStart(next) { const old = next && S.hs?.cup ? S.hs : null, cup = old ? { ...old.cup, i: old.cup.i + 1, used: [...old.cup.used, Opt.lv], grid: old.cup.last, last: null } : !next && Opt.cup ? { n: Opt.cup, i: 1, used: [Opt.lv], pts: Array(8).fill(0), last: null, over: 0 } : null;
   S.finAt = S.vl = 0; S.hs = { cup, id: Math.random().toString(36).slice(2, 8), ph: 1, t: -4.2, m: Opt.lv, lp: Opt.laps, d: Opt.diff, sl: old ? keepSlots(old) : makeSlots(), vo: lastRace(cup) ? [] : ballot(Opt.lv, cup?.used), vt: null }; startRace(S.hs); }
 
 // ---- map vote. The host draws three maps (hs.vo) and runs the clock (hs.vt, seconds left, null until everyone is in).
