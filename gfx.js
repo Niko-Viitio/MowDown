@@ -130,7 +130,13 @@ const TX = {
   sfloor: tex((x, y) => { const p = near(slab, x, y), b = near(blot, x, y); if (p[2] - p[0] < 1.5) return shade([64, 78, 66], .85 + R0() * .2); return shade([148, 152, 140], .78 + p[1] * .2 + b[1] * .08 + R0() * .06); }),
   slime: tex((x, y) => { const v = noise2(x * .16, y * .16), p = near(peb, x, y); if (p[0] < 1.8 && p[1] > .5) return [206, 250, 130]; return shade([104, 176, 74], .7 + v * .5 + R0() * .05); }),
   sludge: tex((x, y) => { const v = Math.sin(x * TAU / 64 * 2 + Math.sin(y * TAU / 64) * 2) + Math.sin(y * TAU / 64 * 3 + Math.sin(x * TAU / 64 * 2)); return v > 1.3 ? [214, 250, 120] : v > .4 ? [122, 190, 62] : [78, 142, 48]; }),
-  cobble: tex((x, y) => { const r = Math.floor(y / 10.67), ox = (x + (r & 1) * 8) % 64, cx = ox % 16 - 8, cy = y % 10.67 - 5.3, d = (cx / 7.4) ** 2 + (cy / 4.9) ** 2, k = (r * 7 + Math.floor(ox / 16) * 5) % 6; return d > 1 ? shade([84, 88, 80], .85 + R0() * .2) : shade([186, 180, 172], .8 + k * .045 + (1 - d) * .1 + R0() * .05); })
+  cobble: tex((x, y) => { const r = Math.floor(y / 10.67), ox = (x + (r & 1) * 8) % 64, cx = ox % 16 - 8, cy = y % 10.67 - 5.3, d = (cx / 7.4) ** 2 + (cy / 4.9) ** 2, k = (r * 7 + Math.floor(ox / 16) * 5) % 6; return d > 1 ? shade([84, 88, 80], .85 + R0() * .2) : shade([186, 180, 172], .8 + k * .045 + (1 - d) * .1 + R0() * .05); }),
+  damp: tex((x, y) => { const b = near(blot, x, y), p = near(peb, x, y), tr = Math.abs((x % 32) - 15.5), tread = tr > 5 && tr < 12 && (y + (tr | 0)) % 8 < 3; return p[0] < 1.3 && p[1] > .6 ? [246, 226, 184] : shade([212, 162, 98], .9 + b[1] * .13 + R0() * .07 - (tread ? .1 : 0)); }),
+  castle: tex((x, y) => { const r = Math.floor(y / 16), e = (x + (r & 1) * 16) % 32; return shade([228, 184, 114], (y % 16 === 0 || e === 0 ? .74 : y % 16 === 15 || e === 1 ? 1.08 : .92 + ((r * 5 + Math.floor((x + (r & 1) * 16) / 32) * 3) % 4) * .03) + R0() * .07); }),
+  blocks: tex((x, y) => { const i = x >> 4, e = Math.min(x % 16, 15 - x % 16, y % 32, 31 - y % 32), C = [[232, 66, 52], [44, 124, 220], [255, 204, 48], [62, 172, 84]][(i + (y >> 5) * 2) % 4]; return shade(e < 1 ? [70, 50, 44] : e < 3 ? C.map(v => v * .55 + 110) : C, .94 + R0() * .06); }),
+  slide: tex((x, y) => shade(x < 5 || x > 58 ? [255, 214, 60] : [48, 150, 226], .92 + ((y & 31) < 2 ? .1 : 0) + ((x + y) % 23 < 2 ? .06 : 0) + R0() * .03)),
+  ruler: tex((x, y) => { const L = y % 32 < 2 ? 26 : y % 16 < 2 ? 18 : y % 8 < 2 ? 11 : 0; return x < L ? [70, 48, 34] : shade([246, 206, 112], .9 + noise2(x * .5, y * .06) * .16 + (x > 61 ? -.25 : 0)); }),
+  tube: tex((x, y) => { const e = y % 16; return shade([236, 74, 58], e < 3 ? .66 : e < 6 ? 1.16 : .94 + R0() * .04); })
 };
 const MAT = {
   dirt: makeMat(TX.dirt, { aff: .4 }), slab: makeMat(TX.slab, { aff: .4 }), grass: makeMat(TX.grass, { aff: .4 }),
@@ -144,6 +150,7 @@ const MAT = {
   fairway: makeMat(TX.fairway, { aff: .4 }), green: makeMat(TX.green, { aff: .3 }), moss: makeMat(TX.moss, { aff: .4 }), cobble: makeMat(TX.cobble, { aff: .4 }),
   ash: makeMat(TX.ash, { aff: .4 }), jungle: makeMat(TX.jungle, { aff: .4 }), fern: makeMat(TX.fern, { side: 2, sway: true, lit: 0 }), tar: makeMat(TX.tar, { aff: .3, lit: .5 }), lava: makeMat(TX.lava, { scroll: [.02, .05], lit: 0, fog: 0 }),
   sbrick: makeMat(TX.sbrick, { aff: .3, side: 2 }), sfloor: makeMat(TX.sfloor, { aff: .4 }), slime: makeMat(TX.slime, { aff: .4, lit: .4 }), sludge: makeMat(TX.sludge, { scroll: [.03, .05], lit: 0 }),
+  damp: makeMat(TX.damp, { aff: .4 }), castle: makeMat(TX.castle, { aff: .3, side: 2 }), blocks: makeMat(TX.blocks, { aff: .2, side: 2 }), slide: makeMat(TX.slide, { aff: .2, side: 2 }), ruler: makeMat(TX.ruler, { aff: .3, side: 2 }), tube: makeMat(TX.tube, { aff: .2, side: 2 }),
   glass: makeMat(TX.white, { alpha: .15, lit: 0, side: 2 }), ghost: makeMat(TX.white, { alpha: .34 }), ghost2: makeMat(TX.white, { alpha: .07 }), foot: makeMat(TX.white, { alpha: .45, lit: 0, vc: false }), ring: makeMat(TX.white, { lit: 0, fog: 0, vc: false, side: 2 }), pool: makeMat(TX.white, { alpha: .9, add: true, lit: 0, fog: 0, side: 2 }), wet: makeMat(TX.water, { alpha: .5, lit: 0, scroll: [.12, .05] }),
   tuft: makeMat(TX.tuft, { side: 2, sway: true, lit: 0 }), white2: makeMat(TX.white, { side: 2 }),
   shadow: makeMat(TX.white, { alpha: .34, lit: 0 }), sky: makeMat(TX.white, { lit: 0, fog: 0, side: 1 }), glow: makeMat(TX.white, { lit: 0, fog: 0 })
