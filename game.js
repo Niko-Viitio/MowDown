@@ -177,8 +177,8 @@ function blow(k, ju) {
 const leader = k => G.order.find(o => o !== k && !o.fin);
 function moles(dt) {
   for (let i = G.moles.length; i--;) { const m = G.moles[i], K = G.karts, ow = K[m.ow]; m.age += dt; if (mine(ow) && !m.over) { const l = leader(ow); if (l && l.i !== m.tg && l.prog > m.p) emit("moletg", m.id, l.i); }
-    const o = K[m.tg], rem = o.prog - m.p; m.p += Math.max(84, rem * T.STEP / 2.4) / T.STEP * dt; const s = ((m.p % LEN) + LEN) % LEN, oc = o.lat > 500; if (oc && m.lat < 500 && T.at(s, CUT).cut) m.lat = CUT; const mc = m.lat > 500;
-    if (rem < 45 && oc === mc) m.lat += clamp(o.lat - m.lat, -26 * dt, 26 * dt); else m.lat += (Math.sin(m.age * 2.4) * 2.5 + (mc ? CUT : 0) - m.lat) * (1 - Math.exp(-1.5 * dt)); m.lat = T.push(s, m.lat, 1.2); const q = T.at(s, m.lat);
+    const o = K[m.tg], rem = o.prog - m.p; m.p += Math.max(126, rem * T.STEP / 1.6) / T.STEP * dt; const s = ((m.p % LEN) + LEN) % LEN, oc = o.lat > 500; if (oc && m.lat < 500 && T.at(s, CUT).cut) m.lat = CUT; const mc = m.lat > 500;
+    if (rem < 45 && oc === mc) m.lat += clamp(o.lat - m.lat, -39 * dt, 39 * dt); else m.lat += (Math.sin(m.age * 2.4) * 2.5 + (mc ? CUT : 0) - m.lat) * (1 - Math.exp(-1.5 * dt)); m.lat = T.push(s, m.lat, 1.2); const q = T.at(s, m.lat);
     for (const v of K) if (!m.done.has(v.i) && (m.ju || v.i === m.tg) && v.prog > m.p0 && m.p >= v.prog - .6) { m.done.add(v.i); if (mine(v) && v.st !== 3 && !v.fin) hurt(v, m.ow, "mole"); if (v.i === m.tg) m.over = true; }
     if (o.fin || rem < -3 || m.age > 25) m.over = true;
     const y = q.gap ? q.y + 1.5 : T.height(q, m.lat) - .15; m.y = m.y === null ? y : lerp(m.y, y, 1 - Math.exp(-16 * dt)); const x = q.x + q.rx * m.lat, z = q.z + q.rz * m.lat; m.m.position.set(x, m.y + Math.abs(Math.sin(m.age * 13)) * .28, z); m.m.rotation.set(Math.sin(m.age * 13) * .14, Math.atan2(q.tx, q.tz) + Math.sin(m.age * 9) * .18, 0);
@@ -275,10 +275,10 @@ const ODDS = [ // [item, first, last]
   [6, 2, 14],   // beehive
   [8, 6, 5],    // leaf blower
   [9, 7, 5]];   // hedge cloak
-const MOLE_ODDS = { 7: 8, 8: 13 }; // mole express: second-to-last and last only, and one at a time
+const MOLE_ODDS = { 7: 16.8, 8: 28.7 }; // mole express: second-to-last and last only, and one at a time
 const MEGA_ODDS = [0, 3, 9, 14, 14, 9, 5, 3]; // monster mower, first place to last: never for the leader, most often mid-pack
-const STORM_ODDS = [0, 1, 2, 3, 4.5, 6, 8, 10]; // cloudburst: never for the leader, likelier the further back, and one at a time
-const RANK_ODDS = { 1: { 2: .5, 9: 0 }, 2: { 4: 7.5 } }; // by place: the leader gets half the shields and no cloak, second place gets far more gnome rockets (about 1 roll in 3)
+const STORM_ODDS = [0, .55, 1, 1.5, 2.2, 2.9, 4.2, 5.5]; // cloudburst: never for the leader, likelier the further back, and one at a time
+const RANK_ODDS = { 1: { 2: .5, 9: 0 }, 2: { 4: 10.5 } }; // by place: the leader gets half the shields and no cloak, second place gets far more gnome rockets (about 2 rolls in 5)
 function rollItem(k) { const p = (k.rank - 1) / 7, w = ODDS.map(([it, a, b]) => [it, lerp(a, b, p) * (RANK_ODDS[k.rank]?.[it] ?? 1)]); w.push([7, MEGA_ODDS[k.rank - 1] ?? 0]); if (!(G.storm > 0)) w.push([11, STORM_ODDS[k.rank - 1] ?? 0]); if (MOLE_ODDS[k.rank] && !G.moles.length) w.push([10, MOLE_ODDS[k.rank]]); let r = Math.random() * w.reduce((s, e) => s + e[1], 0); for (const [it, v] of w) if ((r -= v) < 0) return it; return 1; }
 
 // ---- driving
@@ -434,8 +434,8 @@ function interactions(dt) {
     if (k.ground && k.sp > 3 && ((Math.abs(k.lat) > k.q.hw - .5 && Grass.mow(k.s, k.lat)) | fertMow(k.s, k.lat))) { k.cutT = .15; const v = k.sp * .3; for (let i = 0; i < 5; i++) Parts.add(k.x - Math.cos(k.yaw) * 1.2, k.y + .5, k.z + Math.sin(k.yaw) * 1.2, -Math.cos(k.yaw) * (4 + Math.random() * 5) + Math.sin(k.mv) * v, 3 + Math.random() * 5, Math.sin(k.yaw) * (4 + Math.random() * 5) + Math.cos(k.mv) * v, (T.D.clip || [0x7cd040, 0x4fa030, 0xb4e868])[i % 3], .35, .7, 16); }
     if (mine(k) && !(k.cloak > 0)) for (const r of G.rakes) if ((r.age > .7 || r.ow !== k.i) && (r.x - k.x) ** 2 + (r.z - k.z) ** 2 < 2.9 && Math.abs(k.y - r.y) < .7) { emit("unrake", r.id); hurt(k, r.ow, r.ju ? "blast" : "rake"); break; } }
   for (let i = G.rakes.length; i--;) G.rakes[i].age += dt;
-  for (let i = G.rockets.length; i--;) { const r = G.rockets[i], o = K[r.tg]; r.age += dt; let gone = r.age > 7; const dir = r.dir || 1; r.s = (r.s + dir * (r.ju ? 62 : 52) / T.STEP * dt + LEN) % LEN;
-    if (o) { let d = o.s - r.s; if (d < -LEN / 2) d += LEN; if (d > LEN / 2) d -= LEN; d *= dir; const rc = r.lat > 500, hid = o.cloak > 0 || rc !== o.lat > 500; if (d < 45 && !hid) r.lat += clamp(o.lat - r.lat, -13 * dt, 13 * dt); else r.lat = (rc ? CUT : 0) + (r.lat - (rc ? CUT : 0)) * Math.exp(-dt); r.lat = T.push(r.s, r.lat, 1);
+  for (let i = G.rockets.length; i--;) { const r = G.rockets[i], o = K[r.tg]; r.age += dt; let gone = r.age > 7; const dir = r.dir || 1; r.s = (r.s + dir * (r.ju ? 93 : 78) / T.STEP * dt + LEN) % LEN;
+    if (o) { let d = o.s - r.s; if (d < -LEN / 2) d += LEN; if (d > LEN / 2) d -= LEN; d *= dir; const rc = r.lat > 500, hid = o.cloak > 0 || rc !== o.lat > 500; if (d < 45 && !hid) r.lat += clamp(o.lat - r.lat, -19.5 * dt, 19.5 * dt); else r.lat = (rc ? CUT : 0) + (r.lat - (rc ? CUT : 0)) * Math.exp(-dt); r.lat = T.push(r.s, r.lat, 1);
       if (!hid && d < 1.2 && d > -8 && Math.abs(o.lat - r.lat) < 2.6) { gone = true; if (mine(o)) hurt(o, r.ow, "rocket"); const q = T.at(r.s, r.lat); if (o.shield > 0) Parts.burst(q.x + q.rx * r.lat, o.y + 1, q.z + q.rz * r.lat, 16, [0x4ab8ff, 0xffffff], 9, .6, .5); } else if (d < -8) gone = true; }
     const q = T.at(r.s, r.lat), y = (q.gap ? q.y : T.height(q, r.lat)) + 1.3; r.y = r.y === null ? y : lerp(r.y, y, 1 - Math.exp(-14 * dt)); const x = q.x + q.rx * r.lat, z = q.z + q.rz * r.lat; r.m.position.set(x, r.y, z); r.m.rotation.set(0, Math.atan2(q.tx * dir, q.tz * dir), r.age * 9); Parts.add(x - q.tx * dir, r.y, z - q.tz * dir, 0, .6, 0, r.age * 20 % 2 < 1 ? 0xffb020 : 0xf4f0e4, .9, .45, 0, -1);
     if (gone) { scene.remove(r.m); G.rockets.splice(i, 1); } }
