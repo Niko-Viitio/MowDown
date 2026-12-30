@@ -1,9 +1,10 @@
 // Everything you hear is synthesised here.
 const Snd = (() => {
-  let A, out, mus, sfx, noise, engines = [], muted = false, step = 0, next = 0, timer;
-  try { muted = localStorage.getItem("mowdown-mute") === "1"; } catch {}
+  let A, out, mus, sfx, noise, engines = [], vol = 1, last = 1, step = 0, next = 0, timer;
+  try { const v = localStorage.getItem("mowdown-vol"); vol = v === null ? localStorage.getItem("mowdown-mute") === "1" ? 0 : 1 : clamp(+v || 0, 0, 1); last = vol || 1; } catch {}
+  const loud = () => .8 * vol * vol; // squared, so the slider feels even to the ear
   const init = () => { if (A) { A.resume(); return; } try { A = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
-    out = A.createDynamicsCompressor(); const m = A.createGain(); m.gain.value = muted ? 0 : .8; out.connect(m).connect(A.destination); out.master = m; mus = A.createGain(); mus.gain.value = .3; mus.connect(out); sfx = A.createGain(); sfx.gain.value = .55; sfx.connect(out);
+    out = A.createDynamicsCompressor(); const m = A.createGain(); m.gain.value = loud(); out.connect(m).connect(A.destination); out.master = m; mus = A.createGain(); mus.gain.value = .3; mus.connect(out); sfx = A.createGain(); sfx.gain.value = .55; sfx.connect(out);
     noise = A.createBuffer(1, A.sampleRate, A.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     next = A.currentTime + .1; timer = setInterval(music, 60); };
   const tone = (f0, f1, t, type = "square", v = .3, at = 0, dst = sfx) => { if (!A) return; const o = A.createOscillator(), g = A.createGain(), s = Math.max(A.currentTime, at || A.currentTime); o.type = type; o.frequency.setValueAtTime(f0, s); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), s + t); g.gain.setValueAtTime(v, s); g.gain.exponentialRampToValueAtTime(.001, s + t); o.connect(g).connect(dst); o.start(s); o.stop(s + t + .02); };
@@ -56,8 +57,8 @@ const Snd = (() => {
       if (!g) garden(step % 32, Math.floor(step / 32) % 4, next + (step & 1 ? .018 : 0));
       else { const n = g.bar * 8, s = g.form[Math.floor(step / n) % g.form.length], e = step % n, q = g.sec[s], k = Math.floor(e / g.bar); let h = null; for (let b = e; b >= 0 && !h; b--) if (q.m[b]) h = b + q.m[b][1] > e ? q.m[b] : [0]; if (h && !h[1]) h = null; g.play(e % g.bar, q.ch[k], q.m[e], next + (step & 1 ? d * (g.swing || 0) : 0), d, s, h, k); }
       step++; next += d; } }
-  return { init, tone, song(i) { if (i === cur) return; cur = i; step = 0; if (A) next = A.currentTime + .15; }, get muted() { return muted; },
-    mute() { muted = !muted; try { localStorage.setItem("mowdown-mute", muted ? "1" : "0"); } catch {} if (out) out.master.gain.value = muted ? 0 : .8; return muted; },
+  return { init, tone, song(i) { if (i === cur) return; cur = i; step = 0; if (A) next = A.currentTime + .15; }, get volume() { return vol; }, set volume(v) { vol = clamp(v, 0, 1); if (vol) last = vol; try { localStorage.setItem("mowdown-vol", vol); } catch {} if (out) out.master.gain.setTargetAtTime(loud(), A.currentTime, .02); },
+    mute() { this.volume = vol ? 0 : last; },
     engine(i, on, speed, boost, cutting, big) { if (!A) return; let e = engines[i]; if (!e) { const o = A.createOscillator(), o2 = A.createOscillator(), g = A.createGain(), f = A.createBiquadFilter(), n = A.createBufferSource(), ng = A.createGain(), nf = A.createBiquadFilter(); o.type = "sawtooth"; o2.type = "square"; f.type = "lowpass"; f.frequency.value = 500; g.gain.value = 0; o.connect(f); o2.connect(f); f.connect(g).connect(sfx); n.buffer = noise; n.loop = true; nf.type = "bandpass"; nf.frequency.value = 2600; ng.gain.value = 0; n.connect(nf).connect(ng).connect(sfx); o.start(); o2.start(); n.start(); e = engines[i] = { o, o2, g, f, ng }; }
       const t = A.currentTime, r = (38 + speed * 1.9 + (boost ? 22 : 0)) * (big ? .62 : 1); e.o.frequency.setTargetAtTime(r, t, .05); e.o2.frequency.setTargetAtTime(r * .502, t, .05); e.f.frequency.setTargetAtTime(320 + speed * 16 + (boost ? 500 : 0), t, .08); e.g.gain.setTargetAtTime(on ? .17 : 0, t, .08); e.ng.gain.setTargetAtTime(on && cutting ? .3 : 0, t, .04); },
     hop() { tone(260, 520, .12, "square", .14); }, land() { hiss(400, 160, .1, .3); }, boost(k = 1) { hiss(500, 3200, .45, .5, .8); tone(140 * k, 420 * k, .35, "sawtooth", .16); }, fizzle() { hiss(900, 200, .2, .3); tone(180, 70, .2, "square", .14); },
