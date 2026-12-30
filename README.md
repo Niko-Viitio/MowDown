@@ -23,6 +23,11 @@ Then open the site, choose Online > Open a room > Copy link, and send the link t
 - PeerJS's free public server only introduces players to each other. Game traffic does not pass through it.
 - The room host runs the bots and the race clock. If the host leaves, another player takes over and the race continues. New players can no longer join that room code.
 
+## Publishing an update
+
+Raise `VERSION` at the top of `net.js`, and change every `?v=` number in `index.html` to match. Browsers then fetch the new files, open copies of
+the old version update themselves when they are next loaded, and players on different versions get a clear message instead of "no room".
+
 ## Limits
 
 - Some strict networks (company, school, some mobile) block direct connections. Fixing that needs a TURN relay server.
