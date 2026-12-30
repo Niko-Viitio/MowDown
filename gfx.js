@@ -121,6 +121,11 @@ const TX = {
   fairway: tex((x, y) => { const b = near(leaf, x, y), s = (y >> 5) & 1; return shade(s ? [126, 208, 78] : [98, 184, 62], .93 + b[1] * .06 + R0() * .06); }),
   green: tex((x, y) => shade(((x >> 4) + (y >> 4)) & 1 ? [120, 214, 104] : [104, 200, 92], .96 + R0() * .06)),
   moss: tex((x, y) => { const b = near(leaf, x, y); return shade([66, 122, 92], .8 + b[1] * .24 + R0() * .14); }),
+  jungle: tex((x, y) => { const b = near(leaf, x, y), p = near(peb, x, y); let c = shade([84, 142, 58], .74 + b[1] * .3 + R0() * .14); if (b[0] < 1.6 && b[1] > .5) c = shade([124, 178, 66], .9 + R0() * .15); else if (p[0] < 1.6) c = shade([134, 100, 62], .85 + R0() * .2); return c; }),
+  fern: tex((x, y) => { for (let i = 0; i < 5; i++) { const L = (i - 2) * .34, h = 60 - Math.abs(i - 2) * 9, u = y / h; if (u > 1) continue; const cx = 32 + L * y * (1 + u * .5), w = 8.5 * Math.sin(Math.min(1, u * 1.15 + .08) * Math.PI) ** .7, d = Math.abs(x - cx); if (d < 1) return shade([150, 190, 84], .7 + u * .4); if (d < w && (y + Math.floor(d * .7)) % 5 < 3) return shade(i & 1 ? [70, 150, 60] : [96, 176, 66], .62 + u * .5); } return [0, 0, 0, 0]; }),
+  tar: tex((x, y) => { const p = near(slab, x, y), v = noise2(x * .13, y * .13); return p[0] < 2.6 ? [120, 108, 132] : p[0] < 4 ? [30, 26, 34] : shade([52, 46, 60], .8 + v * .45); }),
+  ash: tex((x, y) => { const p = near(slab, x, y), b = near(leaf, x, y); return p[2] - p[0] < 1.3 ? shade([74, 54, 50], .9 + R0() * .15) : shade([134, 98, 80], .72 + p[1] * .24 + b[1] * .1 + R0() * .06); }),
+  lava: tex((x, y) => { const p = near(slab, x, y), e = p[2] - p[0]; return e < 2 ? [255, 236, 120] : e < 5 ? [255, 160, 40] : shade([226, 74, 28], .8 + noise2(x * .2, y * .2) * .4); }),
   sbrick: tex((x, y) => { const r = Math.floor(y / 8), e = (x + (r & 1) * 8) % 16, k = (r * 5 + Math.floor((x + (r & 1) * 8) / 16) * 3) % 5; if (y % 8 === 0 || e === 0) return shade([70, 82, 66], .9 + R0() * .2); const m = noise2(x * .11, y * .11 + 3); return shade(m > .64 ? [104, 142, 84] : [156, 124, 96], .8 + k * .05 + R0() * .08); }),
   sfloor: tex((x, y) => { const p = near(slab, x, y), b = near(blot, x, y); if (p[2] - p[0] < 1.5) return shade([64, 78, 66], .85 + R0() * .2); return shade([148, 152, 140], .78 + p[1] * .2 + b[1] * .08 + R0() * .06); }),
   slime: tex((x, y) => { const v = noise2(x * .16, y * .16), p = near(peb, x, y); if (p[0] < 1.8 && p[1] > .5) return [206, 250, 130]; return shade([104, 176, 74], .7 + v * .5 + R0() * .05); }),
@@ -137,12 +142,13 @@ const MAT = {
   field: makeMat(TX.field, { aff: .4 }), corn: makeMat(TX.corn, { side: 2, sway: true, lit: 0 }), cornwall: makeMat(TX.corn, { side: 2, lit: 0 }), hay: makeMat(TX.hay, { lit: .55 }), barn: makeMat(TX.barn, { side: 2 }),
   snow: makeMat(TX.snow, { aff: .4 }), snowpath: makeMat(TX.snowpath, { aff: .4 }), ice: makeMat(TX.ice, { aff: .3, side: 2 }), frost: makeMat(TX.frost, { aff: .3 }), icy: makeMat(TX.ice, { alpha: .75, lit: 0 }),
   fairway: makeMat(TX.fairway, { aff: .4 }), green: makeMat(TX.green, { aff: .3 }), moss: makeMat(TX.moss, { aff: .4 }), cobble: makeMat(TX.cobble, { aff: .4 }),
+  ash: makeMat(TX.ash, { aff: .4 }), jungle: makeMat(TX.jungle, { aff: .4 }), fern: makeMat(TX.fern, { side: 2, sway: true, lit: 0 }), tar: makeMat(TX.tar, { aff: .3, lit: .5 }), lava: makeMat(TX.lava, { scroll: [.02, .05], lit: 0, fog: 0 }),
   sbrick: makeMat(TX.sbrick, { aff: .3, side: 2 }), sfloor: makeMat(TX.sfloor, { aff: .4 }), slime: makeMat(TX.slime, { aff: .4, lit: .4 }), sludge: makeMat(TX.sludge, { scroll: [.03, .05], lit: 0 }),
-  glass: makeMat(TX.white, { alpha: .15, lit: 0, side: 2 }), ghost: makeMat(TX.white, { alpha: .34 }), ghost2: makeMat(TX.white, { alpha: .07 }), pool: makeMat(TX.white, { alpha: .9, add: true, lit: 0, fog: 0, side: 2 }), wet: makeMat(TX.water, { alpha: .5, lit: 0, scroll: [.12, .05] }),
+  glass: makeMat(TX.white, { alpha: .15, lit: 0, side: 2 }), ghost: makeMat(TX.white, { alpha: .34 }), ghost2: makeMat(TX.white, { alpha: .07 }), foot: makeMat(TX.white, { alpha: .45, lit: 0, vc: false }), ring: makeMat(TX.white, { lit: 0, fog: 0, vc: false, side: 2 }), pool: makeMat(TX.white, { alpha: .9, add: true, lit: 0, fog: 0, side: 2 }), wet: makeMat(TX.water, { alpha: .5, lit: 0, scroll: [.12, .05] }),
   tuft: makeMat(TX.tuft, { side: 2, sway: true, lit: 0 }), white2: makeMat(TX.white, { side: 2 }),
   shadow: makeMat(TX.white, { alpha: .34, lit: 0 }), sky: makeMat(TX.white, { lit: 0, fog: 0, side: 1 }), glow: makeMat(TX.white, { lit: 0, fog: 0 })
 };
-MAT.sky.depthWrite = false;
+MAT.sky.depthWrite = false; MAT.foot.uniforms.uTint.value = new THREE.Color(.05, .03, .06); MAT.ring.uniforms.uTint.value = new THREE.Color(1, .42, .1);
 
 // Geometry builder: merges coloured primitives into one buffer.
 class GB {
