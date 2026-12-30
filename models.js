@@ -58,3 +58,4 @@ const HIVE = (() => { const g = new GB(); [[.42, -.62], [.68, -.3], [.78, .06], 
 // a loose ball of bees; two of these spin against each other to make a swarm
 const BEES = (() => { const g = new GB(); for (let i = 0; i < 8; i++) { const a = i * 2.4, y = (i / 7 - .5) * 1.7, r = 1.7 - Math.abs(y) * .5, x = Math.cos(a) * r, z = Math.sin(a) * r; g.ball(.21, 0xffce28, [x, y, z], [1, .9, 1.35], [6, 5]); g.ball(.215, 0x1c1a22, [x, y, z - .06], [1.02, .93, .5], [6, 4]); for (const q of [-1, 1]) g.ball(.15, 0xffffff, [x + q * .17, y + .2, z], [1.1, .25, .7], [5, 3]); } return g.geo(); })();
 function makeSwarm() { const G = new THREE.Group(), a = new THREE.Mesh(BEES, MAT.white), c = new THREE.Mesh(BEES, MAT.white); c.scale.set(.7, .8, .7); G.add(a, c); G.spin = t => { a.rotation.y = t * 5; c.rotation.y = -t * 7; a.position.y = Math.sin(t * 9) * .15; c.position.y = Math.cos(t * 11) * .2; }; return G; }
+const BIG = 1.35; // a monster mower is this much larger again

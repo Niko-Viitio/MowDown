@@ -17,10 +17,10 @@ const noise2 = (() => { // smooth value noise
 const U = { // uniforms shared by every material
   uSnap: { value: new THREE.Vector2(320, 150) }, uTime: { value: 0 },
   uFog: { value: new THREE.Color(0xbfe4ee) }, uFogR: { value: new THREE.Vector2(110, 430) },
-  uSun: { value: new THREE.Vector3(0.45, 0.8, 0.35).normalize() }
+  uSun: { value: new THREE.Vector3(0.45, 0.8, 0.35).normalize() }, uMood: { value: new THREE.Vector3(1, 1, 1) } // light colour of the level
 };
 const VERT = `
-uniform vec2 uSnap; uniform float uTime; uniform vec3 uSun; uniform vec2 uScroll; uniform vec2 uFogR; uniform float uLit;
+uniform vec2 uSnap; uniform float uTime; uniform vec3 uSun; uniform vec2 uScroll; uniform vec2 uFogR; uniform float uLit; uniform vec3 uMood;
 varying vec3 vC; varying vec2 vUvP; varying vec3 vUvW; varying float vFog;
 void main(){
   mat4 m = modelMatrix;
@@ -37,7 +37,7 @@ void main(){
   gl_Position = p;
   float l = max(dot(n, uSun), 0.0);
   vec3 light = mix(vec3(1.0), vec3(.56, .60, .74) + vec3(.66, .58, .40) * l + vec3(.10) * max(n.y, 0.), uLit);
-  vC = light;
+  vC = light * uMood;
   #ifdef USE_COLOR
     vC *= color;
   #endif
@@ -68,7 +68,7 @@ function makeMat(map, o = {}) {
     side: o.side || THREE.FrontSide, transparent: !!o.alpha, depthWrite: !o.alpha,
     blending: o.add ? THREE.AdditiveBlending : THREE.NormalBlending, defines: o.sway ? { SWAY: 1 } : {},
     uniforms: { ...U, map: { value: map }, uAlpha: { value: o.alpha || 1 }, uAff: { value: o.aff ?? 0 }, uLit: { value: o.lit ?? 1 },
-      uTint: { value: new THREE.Color(1, 1, 1) }, uScroll: { value: new THREE.Vector2(...(o.scroll || [0, 0])) }, uFogK: { value: o.fog ?? 1 } }
+      uTint: { value: new THREE.Color(1, 1, 1) }, uScroll: { value: new THREE.Vector2(...(o.scroll || [0, 0])) }, uFogK: { value: o.fog ?? 1 }, ...(o.fog === 0 ? { uMood: { value: new THREE.Vector3(1, 1, 1) } } : {}) }
   });
   return m;
 }
@@ -109,7 +109,15 @@ const TX = {
   tile: tex((x, y) => { const e = Math.min(x % 32, y % 32), k = (x >> 5) + (y >> 5) * 2; return e < 2 ? shade([150, 112, 92], .9 + R0() * .1) : shade([226, 142, 100], .86 + (k * 7 % 4) * .06 + R0() * .06); }),
   soil: tex((x, y) => { const p = near(peb, x, y), b = near(leaf, x, y); let c = shade([126, 98, 66], .82 + b[1] * .22 + R0() * .12); if (b[1] > .55 && b[0] < 2.6) c = shade([104, 160, 66], .85 + R0() * .25); else if (p[0] < 1.3) c = [226, 214, 190]; return c; }),
   brick: tex((x, y) => { const r = Math.floor(y / 8), e = (x + (r & 1) * 8) % 16; return y % 8 === 0 || e === 0 ? [198, 196, 180] : shade([242, 238, 222], .88 + ((r * 5 + Math.floor((x + (r & 1) * 8) / 16) * 3) % 4) * .035 + R0() * .05); }),
-  pipe: tex((x, y) => { const e = y % 32; if (e < 4) return shade([44, 104, 110], .9 + R0() * .1); if (e > 5 && e < 9 && (x % 16 - 8) ** 2 + (e - 7) ** 2 < 4) return [190, 226, 214]; return shade([72, 158, 156], .84 + noise2(x * .3, y * .12) * .28); })
+  pipe: tex((x, y) => { const e = y % 32; if (e < 4) return shade([44, 104, 110], .9 + R0() * .1); if (e > 5 && e < 9 && (x % 16 - 8) ** 2 + (e - 7) ** 2 < 4) return [190, 226, 214]; return shade([72, 158, 156], .84 + noise2(x * .3, y * .12) * .28); }),
+  field: tex((x, y) => { const b = near(leaf, x, y), p = near(peb, x, y); let c = shade([176, 138, 70], .8 + b[1] * .22 + R0() * .14 + ((x * 3 + y) % 9 === 0 ? .12 : 0)); if (p[1] > .72 && p[0] < 2.6) c = shade(p[1] > .86 ? [226, 110, 36] : [206, 66, 40], .85 + R0() * .2); return c; }),
+  corn: tex((x, y) => { for (let i = 0; i < 4; i++) { const cx = 8 + i * 16 + Math.sin(y * .09 + i * 2) * 1.6, h = 60 - (i * 7 % 9); if (y > h) continue; const cy = 26 + (i * 11 % 14); if (Math.abs(x - cx - 3) < 2.8 && Math.abs(y - cy) < 6) return shade([255, 208, 64], (x + y) & 1 ? .84 : 1.02); if (y > h - 9 && Math.abs(x - cx) < 1 + (h - y) * .22 && (x + y) % 3) return [232, 196, 104]; if (Math.abs(x - cx) < 1.5) return shade([146, 172, 62], .75 + y / 110); for (const [q, s] of [[10, 1], [20, -1], [33, 1], [43, -1]]) { const d = (x - cx) * s; if (d > 0 && d < 10 && Math.abs(y - q - i - d * 1.1 + d * d * .1) < 1.9 - d * .13) return shade([150, 182, 58], .72 + y / 130 + d * .02); } } return [0, 0, 0, 0]; }),
+  hay: tex((x, y) => shade([232, 190, 92], .68 + noise2(x * .8, y * .16) * .5 + (y % 21 < 2 ? -.2 : 0) + R0() * .08)),
+  barn: tex((x, y) => { const e = x % 11; return shade([190, 58, 44], e === 0 ? .55 : .84 + ((x / 11 | 0) * 5 % 4) * .05 + noise2(x * .6, y * .1) * .16); }),
+  snow: tex((x, y) => { const b = near(leaf, x, y); return shade([238, 246, 255], .93 + b[1] * .06 + R0() * .03 - (b[0] > 4.6 ? .05 : 0)); }),
+  snowpath: tex((x, y) => { const p = near(slab, x, y), b = near(blot, x, y); if (p[2] - p[0] < 3.4 + b[1] * 3) return shade([232, 242, 252], .94 + R0() * .06); return shade([168, 176, 194], .86 + p[1] * .2 + R0() * .06); }),
+  ice: tex((x, y) => { const p = near(slab, x, y), v = noise2(x * .12, y * .12); if (p[2] - p[0] < .75) return [240, 252, 255]; return shade([148, 208, 236], .88 + v * .22 + ((x + y * 2) % 41 < 2 ? .12 : 0)); }),
+  frost: tex((x, y) => { const b = near(leaf, x, y), s = y > 44 + Math.sin(x * TAU / 32) * 4 + Math.sin(x * TAU / 13) * 2; return s || b[1] > .84 && b[0] < 3 ? shade([240, 247, 255], .94 + R0() * .06) : shade([44, 106, 88], (b[0] < 2 ? 1.3 : b[0] < 3.6 ? 1 : .66) * (.85 + b[1] * .3)); })
 };
 const MAT = {
   dirt: makeMat(TX.dirt, { aff: .4 }), slab: makeMat(TX.slab, { aff: .4 }), grass: makeMat(TX.grass, { aff: .4 }),
@@ -118,7 +126,9 @@ const MAT = {
   sand: makeMat(TX.sand, { aff: .4 }), track: makeMat(TX.track, { aff: .4 }), rock: makeMat(TX.rock, { aff: .4, side: 2 }), surf: makeMat(TX.surf, { aff: .3, side: 2 }), ramp: makeMat(TX.ramp, { aff: .2, side: 2 }),
   roof: makeMat(TX.roof), siding: makeMat(TX.siding), white: makeMat(TX.white), crate: makeMat(TX.crate, { vc: false }), pad: makeMat(TX.arrow, { lit: 0, scroll: [0, -1.6], fog: .5 }),
   tile: makeMat(TX.tile, { aff: .4 }), soil: makeMat(TX.soil, { aff: .4 }), brick: makeMat(TX.brick, { aff: .3 }), pipe: makeMat(TX.pipe, { aff: .3, side: 2 }),
-  glass: makeMat(TX.white, { alpha: .15, lit: 0, side: 2 }), wet: makeMat(TX.water, { alpha: .5, lit: 0, scroll: [.12, .05] }),
+  field: makeMat(TX.field, { aff: .4 }), corn: makeMat(TX.corn, { side: 2, sway: true, lit: 0 }), cornwall: makeMat(TX.corn, { side: 2, lit: 0 }), hay: makeMat(TX.hay, { lit: .55 }), barn: makeMat(TX.barn, { side: 2 }),
+  snow: makeMat(TX.snow, { aff: .4 }), snowpath: makeMat(TX.snowpath, { aff: .4 }), ice: makeMat(TX.ice, { aff: .3, side: 2 }), frost: makeMat(TX.frost, { aff: .3 }), icy: makeMat(TX.ice, { alpha: .75, lit: 0 }),
+  glass: makeMat(TX.white, { alpha: .15, lit: 0, side: 2 }), pool: makeMat(TX.white, { alpha: .9, add: true, lit: 0, fog: 0, side: 2 }), wet: makeMat(TX.water, { alpha: .5, lit: 0, scroll: [.12, .05] }),
   tuft: makeMat(TX.tuft, { side: 2, sway: true, lit: 0 }), white2: makeMat(TX.white, { side: 2 }),
   shadow: makeMat(TX.white, { alpha: .34, lit: 0 }), sky: makeMat(TX.white, { lit: 0, fog: 0, side: 1 }), glow: makeMat(TX.white, { lit: 0, fog: 0 })
 };
@@ -162,3 +172,12 @@ const Parts = (() => {
     burst(x, y, z, n, hexes, v = 8, s = .5, life = .8, grav = 18) { for (let i = 0; i < n; i++) { const a = Math.random() * TAU, u = Math.random() * v; this.add(x, y, z, Math.cos(a) * u, Math.random() * v * 1.1, Math.sin(a) * u, hexes[i % hexes.length], s * (.5 + Math.random()), life * (.5 + Math.random()), grav); } },
     step(dt) { for (let i = 0; i < N; i++) { const p = P[i]; if (p.l > 0) { p.l -= dt; p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.s += p.gr * dt; } pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z; size[i] = p.l > 0 ? p.s * Math.min(1, p.l / p.m * 2) : 0; } g.attributes.position.needsUpdate = g.attributes.color.needsUpdate = g.attributes.size.needsUpdate = true; } };
 })();
+
+// Snow or falling leaves: a box of flakes that wraps around whichever camera is drawing.
+function weather(n, hexes, speed, size, sway) {
+  const g = new THREE.BufferGeometry(), p = [], c = [], q = new THREE.Color(), r = rng(9); for (let i = 0; i < n; i++) { p.push(r(), r(), r()); q.set(hexes[i % hexes.length]); c.push(q.r, q.g, q.b); }
+  g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3));
+  const m = new THREE.Points(g, new THREE.ShaderMaterial({ vertexColors: true, uniforms: { uTime: U.uTime, uH: Parts.mat.uniforms.uH, uV: { value: speed }, uS: { value: size }, uW: { value: sway } },
+    vertexShader: `uniform float uTime,uH,uV,uS,uW; varying vec3 vC; void main(){ vC=color; vec3 p=position*44.; p.y-=uTime*uV*(.7+.6*position.x); p.x+=sin(uTime*1.3+position.z*30.)*uW+uTime*uW; p.z+=cos(uTime+position.y*30.)*uW; vec3 w=cameraPosition+mod(p-cameraPosition,44.)-22.; vec4 e=projectionMatrix*viewMatrix*vec4(w,1.); gl_Position=e; gl_PointSize=min(uS*uH/e.w,uH*.03)*smoothstep(1.,5.,e.w); }`,
+    fragmentShader: `varying vec3 vC; void main(){ vec2 q=abs(gl_PointCoord-.5); if(q.x+q.y>.6) discard; gl_FragColor=vec4(vC,1.); }` })); m.frustumCulled = false; return m;
+}
