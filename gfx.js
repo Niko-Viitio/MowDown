@@ -49,7 +49,7 @@ void main(){
   vFog = smoothstep(uFogR.x, uFogR.y, p.w);
 }`;
 const FRAG = `
-uniform sampler2D map; uniform vec3 uFog; uniform float uAlpha; uniform float uAff; uniform vec3 uTint; uniform float uFogK;
+uniform sampler2D map; uniform vec3 uFog; uniform float uAlpha; uniform float uAff; uniform vec3 uTint; uniform float uFogK; uniform float uTime;
 varying vec3 vC; varying vec2 vUvP; varying vec3 vUvW; varying float vFog;
 float bayer(vec2 p){ p = mod(floor(p), 4.0); float a = mod(p.x + p.y, 2.0), b = floor(p.x*.5), c = floor(p.y*.5);
   return (mod(p.x+p.y,2.0)*8. + mod(b+c,2.0)*2. + mod(p.y,2.0)*4. + mod(c,2.0)) / 16.; }
@@ -59,6 +59,11 @@ void main(){
   if (t.a < .5) discard;
   vec3 c = t.rgb * vC * uTint;
   c = mix(c, uFog, vFog * uFogK);
+  #ifdef GLOW // texels saved with part of their alpha missing shine in running rainbow colours, whatever the light
+    float on = smoothstep(.97, .8, t.a);
+    vec3 hue = .5 + .5 * cos(6.2832 * (uTime * .45 - uv.y * GLOW - uv.x * .35 + vec3(0., .67, .33)));
+    c = mix(c, mix(min(hue * 1.35 + .08, 1.) * t.rgb, uFog, vFog * .35), on);
+  #endif
   c = floor(clamp(c, 0., 1.) * 31. + bayer(gl_FragCoord.xy)) / 31.;
   gl_FragColor = vec4(c, uAlpha);
 }`;
@@ -66,9 +71,9 @@ function makeMat(map, o = {}) {
   const m = new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG, vertexColors: o.vc !== false,
     side: o.side || THREE.FrontSide, transparent: !!o.alpha, depthWrite: !o.alpha,
-    blending: o.add ? THREE.AdditiveBlending : THREE.NormalBlending, defines: o.sway ? { SWAY: 1 } : {},
+    blending: o.add ? THREE.AdditiveBlending : THREE.NormalBlending, defines: { ...(o.sway ? { SWAY: 1 } : {}), ...(o.glow ? { GLOW: o.glow.toFixed(2) } : {}) },
     uniforms: { ...U, map: { value: map }, uAlpha: { value: o.alpha || 1 }, uAff: { value: o.aff ?? 0 }, uLit: { value: o.lit ?? 1 },
-      uTint: { value: new THREE.Color(1, 1, 1) }, uScroll: { value: new THREE.Vector2(...(o.scroll || [0, 0])) }, uFogK: { value: o.fog ?? 1 }, ...(o.fog === 0 ? { uMood: { value: new THREE.Vector3(1, 1, 1) } } : {}) }
+      uTint: { value: new THREE.Color(1, 1, 1) }, uScroll: { value: new THREE.Vector2(...(o.scroll || [0, 0])) }, uFogK: { value: o.fog ?? 1 }, ...(o.fog === 0 || o.bright ? { uMood: { value: new THREE.Vector3(1, 1, 1) } } : {}) }
   });
   return m;
 }
@@ -96,7 +101,7 @@ const TX = {
   water: tex((x, y) => { const v = Math.sin(x * TAU / 64 * 2 + Math.sin(y * TAU / 64) * 2) + Math.sin(y * TAU / 64 * 3 + Math.sin(x * TAU / 64 * 2)); return v > 1.35 ? [214, 246, 250] : v > .5 ? [84, 190, 220] : [48, 150, 200]; }),
   checker: tex((x, y) => ((x >> 3) + (y >> 3)) & 1 ? [250, 248, 240] : [28, 26, 34], 16),
   crate: tex((x, y) => { const e = Math.min(x, y, 63 - x, 63 - y); if (e < 7) return shade([176, 108, 48], e === 0 || e === 6 ? .5 : 1 + R0() * .08);
-    const q = ["01110", "11011", "00011", "00110", "00100", "00000", "00100"], gx = Math.floor((x - 17) / 6), gy = Math.floor((54 - y) / 6.4); if (q[gy]?.[gx] === "1") return [255, 236, 92]; return shade([214, 146, 72], ((x + y) % 14 < 1 ? .72 : .95) + R0() * .06); }),
+    const q = ["01110", "11011", "00011", "00110", "00100", "00000", "00100"], n = R0(), lit = (a, b) => q[Math.floor((56 - b) / 6.9)]?.[Math.floor((a - 14.5) / 7)] === "1"; if (lit(x, y)) return [255, 255, 255, 200]; for (const [a, b] of [[2, 0], [-2, 0], [0, 2], [0, -2], [2, 2], [-2, 2], [2, -2], [-2, -2]]) if (lit(x + a, y + b)) return [58, 26, 74]; return shade([214, 146, 72], ((x + y) % 14 < 1 ? .72 : .95) + n * .06); }),
   roof: tex((x, y) => { const r = Math.floor(y / 8), e = (x + (r & 1) * 8) % 16; return shade([206, 74, 54], (y % 8 === 0 ? .55 : e === 0 ? .7 : .92) + R0() * .1); }),
   siding: tex((x, y) => shade([250, 238, 208], y % 10 === 0 ? .74 : .98 - (y % 10) * .01)),
   tuft: tex((x, y) => { for (let i = 0; i < 9; i++) { const bx = 5 + i * 6.6, h = 34 + (i * 53 % 29), l = (i * 31 % 13 - 6) * .5; const cx = bx + l * (y / h) * (y / h) * 3, w = 3.4 * (1 - y / h); if (y < h && Math.abs(x - cx) < w) return shade([134, 208, 66], .62 + y / 64 * .75 + (i % 3) * .06); } return [0, 0, 0, 0]; }),
@@ -105,7 +110,7 @@ const TX = {
   rock: tex((x, y) => { const p = near(slab, x, y); if (p[2] - p[0] < 1.4) return shade([120, 88, 78], .8 + R0() * .15); return shade([206, 158, 124], .8 + p[1] * .26 + R0() * .07 - (y % 9 === 0 ? .08 : 0)); }),
   surf: tex((x, y) => { const i = x >> 4, e = Math.abs(x % 16 - 7.5), h = 62 - (i % 2) * 5, w = 6.6 * Math.sqrt(clamp((h - y) / 26, 0, 1)); if (y > h || e > w) return [0, 0, 0, 0]; const A = [[238, 72, 58], [40, 176, 186], [255, 206, 40], [255, 128, 158]][i], B = [[255, 246, 226], [255, 246, 226], [238, 92, 48], [70, 90, 190]][i]; return shade(e < 1.6 || (y > 26 && y < 34) ? B : A, e > w - 1.2 ? .74 : 1); }),
   ramp: tex((x, y) => { const v = (y + Math.abs(x - 31.5)) % 32 < 16; return shade(v ? [244, 74, 56] : [255, 248, 232], .94 + R0() * .06); }),
-  arrow: tex((x, y) => { const v = (y + Math.abs(x - 31.5) * .9) % 32; return v < 13 ? [255, 244, 120] : [255, 110, 30]; }),
+  arrow: tex((x, y) => { const v = (y + Math.abs(x - 31.5) * .9) % 32; return v < 13 ? [255, 255, 255, 200] : v < 15 || v > 30 ? [255, 255, 255] : [92, 34, 168]; }),
   tile: tex((x, y) => { const e = Math.min(x % 32, y % 32), k = (x >> 5) + (y >> 5) * 2; return e < 2 ? shade([150, 112, 92], .9 + R0() * .1) : shade([226, 142, 100], .86 + (k * 7 % 4) * .06 + R0() * .06); }),
   soil: tex((x, y) => { const p = near(peb, x, y), b = near(leaf, x, y); let c = shade([126, 98, 66], .82 + b[1] * .22 + R0() * .12); if (b[1] > .55 && b[0] < 2.6) c = shade([104, 160, 66], .85 + R0() * .25); else if (p[0] < 1.3) c = [226, 214, 190]; return c; }),
   brick: tex((x, y) => { const r = Math.floor(y / 8), e = (x + (r & 1) * 8) % 16; return y % 8 === 0 || e === 0 ? [198, 196, 180] : shade([242, 238, 222], .88 + ((r * 5 + Math.floor((x + (r & 1) * 8) / 16) * 3) % 4) * .035 + R0() * .05); }),
@@ -149,7 +154,7 @@ const MAT = {
   hedge: makeMat(TX.hedge, { aff: .3 }), plank: makeMat(TX.plank, { aff: .3, side: 2 }), picket: makeMat(TX.picket, { aff: .3, side: 2 }),
   bark: makeMat(TX.bark, { aff: .3, side: 2 }), water: makeMat(TX.water, { scroll: [.05, .09], lit: 0 }), checker: makeMat(TX.checker, { side: 2 }),
   sand: makeMat(TX.sand, { aff: .4 }), track: makeMat(TX.track, { aff: .4 }), rock: makeMat(TX.rock, { aff: .4, side: 2 }), surf: makeMat(TX.surf, { aff: .3, side: 2 }), ramp: makeMat(TX.ramp, { aff: .2, side: 2 }),
-  roof: makeMat(TX.roof), siding: makeMat(TX.siding), white: makeMat(TX.white), crate: makeMat(TX.crate, { vc: false }), pad: makeMat(TX.arrow, { lit: 0, scroll: [0, -1.6], fog: .5 }),
+  roof: makeMat(TX.roof), siding: makeMat(TX.siding), white: makeMat(TX.white), crate: makeMat(TX.crate, { vc: false, glow: .9 }), pad: makeMat(TX.arrow, { lit: 0, scroll: [0, -1.6], fog: .5, glow: .5, bright: true }),
   tile: makeMat(TX.tile, { aff: .4 }), soil: makeMat(TX.soil, { aff: .4 }), brick: makeMat(TX.brick, { aff: .3 }), pipe: makeMat(TX.pipe, { aff: .3, side: 2 }),
   field: makeMat(TX.field, { aff: .4 }), corn: makeMat(TX.corn, { side: 2, sway: true, lit: 0 }), cornwall: makeMat(TX.corn, { side: 2, lit: 0 }), hay: makeMat(TX.hay, { lit: .55 }), barn: makeMat(TX.barn, { side: 2 }),
   snow: makeMat(TX.snow, { aff: .4 }), snowpath: makeMat(TX.snowpath, { aff: .4 }), ice: makeMat(TX.ice, { aff: .3, side: 2 }), frost: makeMat(TX.frost, { aff: .3 }), icy: makeMat(TX.ice, { alpha: .75, lit: 0 }),
