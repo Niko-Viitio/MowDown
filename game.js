@@ -318,7 +318,7 @@ function bot(k, dt) {
   for (const b of T.bales) { const d = ahead(b.s); if (d < 30 && k.i % 4) { const l = baleLat(b, G.t + d * T.STEP / Math.max(k.sp, 12)); if (Math.abs(l - lane) < 4) lane = l > 0 ? l - 5.5 : l + 5.5; } }
   for (const w of T.sand) { const d = ahead(w.s); if ((d < 24 || d > LEN - w.n) && Math.abs(lane - w.lat) < w.w + 1 && k.i % 4) lane = w.lat + (w.lat > 0 ? -1 : 1) * (w.w + 1.8); }
   for (const m of T.mills) { const d = ahead(m.s); if (d < 26) { const l = millLat(m, G.t + d * T.STEP / Math.max(k.sp, 12)); if (l !== null && Math.abs(l - lane) < 4 && k.i % 5) lane = l > 0 ? l - 6 : l + 6; } }
-  for (const s of T.stomps) { const d = ahead(s.s); if (d < 26 && Math.abs(lane - s.lat) < 5 && k.i % 5) lane = s.lat + (s.lat > 0 ? -5.6 : 5.6); }
+  for (const n of T.necks) { const d = ahead(n.s); if (d < 32 && k.i % 5) lane = (k.i % 3 - 1) * .8; } // straight down the middle, between the feet
   if (G.rex && !G.rex.gone && G.rex.tg === k.i && k.item === 1 && Math.random() < dt * 4) { I.i = true; k.pi = false; }
   for (const v of T.vents) { const d = ahead(v.s); if (d < 20 && Math.abs(lane - v.lat) < 3 && k.i % 4) lane = v.lat + (v.lat > 0 ? -3.9 : 3.9); }
   for (const s of T.shrooms) { const d = ahead(s.s); if (d < 22 && Math.abs(lane - s.lat) < s.r + 2 && (k.i + s.s) % 7) lane = s.lat + (lane < s.lat ? -1 : 1) * (s.r + 2.4) * (Math.abs(s.lat + (lane < s.lat ? -1 : 1) * (s.r + 2.4)) > 7.4 ? -1 : 1); }
@@ -344,8 +344,8 @@ function interactions(dt) {
   for (const k of K) { if (k.st === 3) continue;
     if (mine(k)) for (const b of T.bales) { const l = baleLat(b, G.t), ds = gapS(k.s, b.s) * T.STEP; if (Math.abs(ds) < 2.3 && Math.abs(k.lat - l) < 2.1 && k.y - T.height(k.q, k.lat) < 1.45 && !k.st && !(k.inv > 0)) { if (k.big > 0) { if (!(k.baleT > G.t)) { k.baleT = G.t + .5; Parts.burst(k.x, k.y + 1, k.z, 20, T.D.egg ? [0xf6eed8, 0xffd040, 0x4a9ab0] : T.D.barrel ? [0x3f7f8c, 0xd8a83a] : T.D.ball ? [0xffffff, 0xd8e0ec] : [0xe8be5c, 0xc8963c], 9, .4, .7); } } else hurt(k, -1, "bale"); } }
     if (mine(k)) for (const m of T.mills) { const l = millLat(m, G.t); if (l !== null && Math.abs(gapS(k.s, m.s)) * T.STEP < 1.5 && Math.abs(k.lat - l) < 2 && !k.st && !(k.inv > 0) && !(k.big > 0)) hurt(k, -1, "mill"); }
-    if (mine(k)) for (const s of T.stomps) { const d = Math.hypot(gapS(k.s, s.s) * T.STEP, k.lat - s.lat), q = footQ(s, G.t); if (d > 3.6 || q < 2.5) continue; const y = k.y - T.height(k.q, k.lat);
-      if (q < 2.95) { if (d < 3.1 && y < 3 && vuln(k)) { if (k.big > 0) continue; if (k.shield > 0) { k.shield = 0; k.inv = .8; if (G.locals.includes(k)) { Snd.fizzle(); pop(k, "Blocked!", .8); } } else kill(k, -1, "foot"); } }
+    if (mine(k)) for (const s of T.stomps) { const d = Math.hypot(gapS(k.s, s.s) * T.STEP, k.lat - s.lat), q = footQ(s, G.t); if (d > 3.6 || q < LAND - .2) continue; const y = k.y - T.height(k.q, k.lat);
+      if (q < LAND + .2) { if (d < 3.1 && y < 3 && vuln(k)) { if (k.big > 0) continue; if (k.shield > 0) { k.shield = 0; k.inv = .8; if (G.locals.includes(k)) { Snd.fizzle(); pop(k, "Blocked!", .8); } } else kill(k, -1, "foot"); } }
       else if (y < 8 && d > .01) { const p = 3.6 - d, nx = gapS(k.s, s.s) * T.STEP / d, nl = (k.lat - s.lat) / d, Q = k.q, sd = nl < 0 ? -1 : 1; k.x += (Q.tx * nx + Q.rx * nl) * p + Q.rx * sd * 5 * dt; k.z += (Q.tz * nx + Q.rz * nl) * p + Q.rz * sd * 5 * dt; if (k.sp > 14) k.sp *= Math.exp(-3 * dt); } } // a planted foot is just a wall
     if (mine(k) && T.quake && !(k.big > 0)) for (const r of lavaRocks(T, G.t)) if (r.d < .08 && r.d > -.2 && Math.hypot(gapS(k.s, r.s) * T.STEP, k.lat - r.lat) < 3.3 && k.y - T.height(k.q, k.lat) < 3) hurt(k, -1, "rock");
     if (mine(k)) { // sewer trouble: steam, the flush, and the way out
@@ -414,7 +414,7 @@ function drawKart(k, dt, t) {
 // steam, spray and the flush horn
 let hornN = -1;
 let erupt = -1; const thumps = [];
-function fumes(dt) { if (dt > 0 && T.stomps.length) T.stomps.forEach((s, i) => { const dn = footQ(s, G.t) > 2.73; if (dn && thumps[i] === false) { const p = T.pt(s.s, s.lat, .3); if (camNear(p[0], p[2])) Snd.thud(); Parts.burst(p[0], p[1], p[2], 22, [0xc89a64, 0xa87c4c, 0x8cb050], 11, .8, .7, 14); } thumps[i] = dn; });
+function fumes(dt) { if (dt > 0 && T.stomps.length) T.stomps.forEach((s, i) => { const dn = footQ(s, G.t) > LAND - .02; if (dn && thumps[i] === false) { const p = T.pt(s.s, s.lat, .3); if (camNear(p[0], p[2])) Snd.thud(); Parts.burst(p[0], p[1], p[2], 22, [0xc89a64, 0xa87c4c, 0x8cb050], 11, .8, .7, 14); } thumps[i] = dn; });
   if (dt > 0 && T.quake) { const [x, z] = T.D.vol, q = ((G.t % QUAKE) + QUAKE) % QUAKE, on = G.t > 0 && q < 12.5, y = 86, n = on ? 5 : 1; for (let i = 0; i < n; i++) Parts.add(x + (Math.random() - .5) * 14, y + Math.random() * 6, z + (Math.random() - .5) * 14, (Math.random() - .5) * (on ? 22 : 4), (on ? 26 : 9) + Math.random() * 14, (Math.random() - .5) * (on ? 22 : 4), on && Math.random() < .6 ? [0xffb030, 0xff6a20, 0xffe070][i % 3] : 0x5a4a48, on ? 3.4 : 5, on ? 1.8 : 2.6, on ? 14 : 0, on ? 0 : 1.6); const c = Math.floor(G.t / QUAKE); if (c !== erupt) { erupt = c; if (c >= 0 && G.locals.some(k => (k.x - x) ** 2 + (k.z - z) ** 2 < 90000)) { Snd.boom(); Snd.thud(); } }
     for (const r of lavaRocks(T, G.t)) { const p = T.pt(r.s, r.lat, .4), u = clamp(r.d / FALL, 0, 1); if (r.d > 0) Parts.add(p[0] + u * 16, p[1] + u * 52, p[2] + u * 9, 0, 3, 0, Math.random() < .5 ? 0xff8a20 : 0x6a5450, 1.1, .5, 0, -.6); else if (r.d > -dt * 1.5) { Parts.burst(p[0], p[1], p[2], 18, [0xffb030, 0xff6a20, 0x4a3630], 10, .6, .7); if (camNear(p[0], p[2])) Snd.thud(.6); } } }
   if (!T.vents.length || dt <= 0) return; const c = cams[0].position, R = Math.random, near = p => (p.x - c.x) ** 2 + (p.z - c.z) ** 2 < 16000;
