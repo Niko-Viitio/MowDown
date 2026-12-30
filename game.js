@@ -17,7 +17,7 @@ const SHOTS = MAPS3D.map((m, i) => { setLevel(i); const c = new THREE.Perspectiv
 setLevel(Opt.lv);
 
 // ---- game state
-const G = { karts: [], t: 0, on: false, attract: true, paused: false, laps: 3, diff: 1, locals: [], rockets: [], rakes: [], order: [], fx: [], raceId: "" };
+const G = { karts: [], t: 0, on: false, attract: true, paused: false, laps: 3, diff: 1, locals: [], rockets: [], rakes: [], patches: [], hives: [], order: [], fx: [], raceId: "" };
 const S = { net: null, host: false, hs: null, code: "", joined: 0, seen: {}, ev: [], evn: 1, evT: [], np: 1 }; // session
 const me = () => S.net ? S.net.id : "me";
 const isBot = k => !k.owner, mine = k => k.owner ? k.owner === me() : (S.host || G.attract);
@@ -25,10 +25,10 @@ const isBot = k => !k.owner, mine = k => k.owner ? k.owner === me() : (S.host ||
 function mkKart(i, slot) {
   const m = makeKart(slot[3]); scene.add(m.G, m.sh); const row = Math.floor(i / 2), s = LEN - 4 - row * 3.4 - (i & 1) * 1.6, lat = i & 1 ? 3.6 : -3.6, q = T.at(s);
   return { i, owner: slot[0], lp: slot[1], name: slot[2], ch: slot[3], m, x: q.x + q.rx * lat, z: q.z + q.rz * lat, y: q.y, yaw: Math.atan2(q.tx, q.tz), mv: Math.atan2(q.tx, q.tz), sp: 0, vy: 0, vyG: 0, s, lat, q, prog: s - LEN, ground: true, airT: 0, hop: false, armed: false,
-    drift: 0, meter: 0, chain: 0, slideKey: "", boost: 0, shield: 0, ju: false, inv: 0, st: 0, stT: 0, item: 0, roll: 0, clov: 0, kos: 0, fin: 0, steer: 0, cutT: 0, px: 0, pz: 0, vis: 0, pitch: 0, rollA: 0, squash: 0, pa: false, pb: false, pi: false, lane: (i % 3 - 1) * 3, trick: 0, trT: 0, trN: 0, aiT: 2 + Math.random() * 3, aiB: 3, hopCd: 6 + Math.random() * 3, stompCd: 0, gasT: 0, net: null, I: { steer: 0 }, flags: 0, rank: i + 1, lastLap: 0 };
+    drift: 0, meter: 0, chain: 0, slideKey: "", boost: 0, shield: 0, ju: false, inv: 0, st: 0, stT: 0, item: 0, roll: 0, clov: 0, kos: 0, fin: 0, steer: 0, cutT: 0, px: 0, pz: 0, vis: 0, pitch: 0, rollA: 0, squash: 0, pa: false, pb: false, pi: false, lane: (i % 3 - 1) * 3, trick: 0, trT: 0, trN: 0, aiT: 2 + Math.random() * 3, aiB: 3, hopCd: 6 + Math.random() * 3, stompCd: 0, bees: 0, beeHop: 0, beeJu: 0, beeBy: -1, gasT: 0, net: null, I: { steer: 0 }, flags: 0, rank: i + 1, lastLap: 0 };
 }
 const statOf = k => TYPES[CHARS[k.ch].type];
-function clearRace() { for (const k of G.karts) scene.remove(k.m.G, k.m.sh); for (const r of G.rockets) scene.remove(r.m); for (const r of G.rakes) scene.remove(r.m); for (const f of G.fx) scene.remove(f.m); G.karts = []; G.rockets = []; G.rakes = []; G.fx = []; }
+function clearRace() { for (const k of G.karts) scene.remove(k.m.G, k.m.sh); for (const r of G.rockets) scene.remove(r.m); for (const r of G.rakes) scene.remove(r.m); for (const p of G.patches) dropPatch(p); for (const h of G.hives) scene.remove(h.m, h.sw); for (const f of G.fx) scene.remove(f.m); G.patches = []; G.hives = []; G.karts = []; G.rockets = []; G.rakes = []; G.fx = []; }
 function startRace(hs, attract) {
   clearRace(); setLevel(clamp(hs.m | 0, 0, LEVELS.length - 1)); Grass.reset(); T.crates.forEach(c => c.t = 0); T.clovers.forEach(c => c.t = 0);
   G.attract = !!attract; G.raceId = hs.id; G.t = hs.t; G.laps = hs.lp; G.diff = hs.d; G.on = true; G.paused = false; G.cd = 9; G.doneT = 0; G.karts = hs.sl.map((s, i) => { const k = mkKart(i, s); if (s[0] === me() && s[4] != null) dropIn(k, s[4]); return k; }); refreshLocals();
@@ -75,8 +75,8 @@ function applySlots(sl) { let ch = false; sl.forEach((s, i) => { const k = G.kar
 // a late joiner takes over a bot where it was
 function dropIn(k, prog) { const s = ((prog % LEN) + LEN) % LEN, q = T.at(s); Object.assign(k, { prog, s, lat: 0, q, x: q.x, z: q.z, y: q.y + 4, vy: 0, ground: false, launched: true, sp: 24, inv: 2.5, st: 0, net: null, yaw: Math.atan2(q.tx, q.tz) }); k.mv = k.yaw; }
 const r2 = v => Math.round(v * 100) / 100;
-function pack(k) { const f = (k.ground ? 1 : 0) | (k.boost > 0 ? 2 : 0) | (k.shield > 0 ? 4 : 0) | (k.cutT > 0 ? 8 : 0) | (k.inv > 0 ? 16 : 0) | (k.drift < 0 ? 32 : 0) | (k.drift > 0 ? 64 : 0) | k.trick << 7; return [k.i, r2(k.x), r2(k.y), r2(k.z), r2(k.yaw), r2(Math.sin(k.mv) * k.sp), r2(k.vy), r2(Math.cos(k.mv) * k.sp), r2(k.prog), f, r2(k.steer), k.st, k.kos, r2(k.fin), k.clov]; }
-function netState(k, a) { const n = k.net = { x: a[1], y: a[2], z: a[3], yaw: a[4], vx: a[5], vy: a[6], vz: a[7], prog: a[8], t: performance.now() }; k.nvx = n.vx; k.nvz = n.vz; k.sp = Math.hypot(n.vx, n.vz); const f = a[9]; k.ground = !!(f & 1); k.boost = f & 2 ? .2 : 0; k.shield = f & 4 ? 1 : 0; k.cutT = f & 8 ? .1 : 0; k.inv = f & 16 ? .2 : 0; k.drift = f & 32 ? -1 : f & 64 ? 1 : 0; const tr = f >> 7 & 3; if (tr !== k.trick) { k.trick = tr; k.trT = 0; } k.steer = clamp(a[10], -1, 1); if (k.st !== a[11]) { k.st = a[11] | 0; k.stT = 0; } k.kos = a[12] | 0; k.fin = a[13]; k.clov = a[14] | 0; }
+function pack(k) { const f = (k.ground ? 1 : 0) | (k.boost > 0 ? 2 : 0) | (k.shield > 0 ? 4 : 0) | (k.cutT > 0 ? 8 : 0) | (k.inv > 0 ? 16 : 0) | (k.drift < 0 ? 32 : 0) | (k.drift > 0 ? 64 : 0) | k.trick << 7 | (k.bees > 0 ? 512 : 0); return [k.i, r2(k.x), r2(k.y), r2(k.z), r2(k.yaw), r2(Math.sin(k.mv) * k.sp), r2(k.vy), r2(Math.cos(k.mv) * k.sp), r2(k.prog), f, r2(k.steer), k.st, k.kos, r2(k.fin), k.clov]; }
+function netState(k, a) { const n = k.net = { x: a[1], y: a[2], z: a[3], yaw: a[4], vx: a[5], vy: a[6], vz: a[7], prog: a[8], t: performance.now() }; k.nvx = n.vx; k.nvz = n.vz; k.sp = Math.hypot(n.vx, n.vz); const f = a[9]; k.ground = !!(f & 1); k.boost = f & 2 ? .2 : 0; k.shield = f & 4 ? 1 : 0; k.cutT = f & 8 ? .1 : 0; k.inv = f & 16 ? .2 : 0; k.drift = f & 32 ? -1 : f & 64 ? 1 : 0; const tr = f >> 7 & 3; if (tr !== k.trick) { k.trick = tr; k.trT = 0; } k.bees = f & 512 ? .3 : 0; k.steer = clamp(a[10], -1, 1); if (k.st !== a[11]) { k.st = a[11] | 0; k.stT = 0; } k.kos = a[12] | 0; k.fin = a[13]; k.clov = a[14] | 0; }
 function remote(k, dt) { const n = k.net; if (!n) return; const age = Math.min(.3, (performance.now() - n.t) / 1000), tx = n.x + n.vx * age, tz = n.z + n.vz * age; k.stT += dt; k.trT += dt; const far = (tx - k.x) ** 2 + (tz - k.z) ** 2 > 150, f = far ? 1 : 1 - Math.exp(-13 * dt);
   k.x = lerp(k.x + n.vx * dt, tx, f); k.z = lerp(k.z + n.vz * dt, tz, f); const oy = k.y; const pr = T.project(k.x, k.z, far ? null : k.s); k.s = pr.s; k.lat = pr.lat; k.q = pr.q; const g = T.height(k.q, k.lat); if (k.ground) k.y = lerp(k.y, g, 1 - Math.exp(-20 * dt)); else k.y = Math.max(q0(g, k), lerp(k.y, n.y + n.vy * age - 15 * age * age, 1 - Math.exp(-16 * dt))); k.vy = (k.y - oy) / dt; k.yaw += wrapA(n.yaw - k.yaw) * f; k.mv = k.sp > 1 ? Math.atan2(n.vx, n.vz) : k.yaw; k.prog = n.prog; }
 const q0 = (g, k) => k.q.gap ? -1e3 : g;
@@ -89,21 +89,59 @@ function onEvent(type, a) {
   if (type === "rake") { const [id, x, y, z, s, lat, yaw, ju, ow] = a; if (![x, y, z, s, lat, yaw].every(Number.isFinite)) return; const m = new THREE.Mesh(RAKE, MAT.white); m.position.set(x, y, z); m.rotation.y = yaw; if (ju) m.scale.setScalar(1.35); scene.add(m); G.rakes.push({ id, x, y, z, s, lat, ju, ow, m, age: 0 }); if (camNear(x, z)) Snd.tick(); }
   else if (type === "rocket") { const [id, s, lat, tg, ow, ju] = a; if (!Number.isFinite(s) || !Number.isFinite(lat)) return; const m = new THREE.Mesh(ROCKET, MAT.white); scene.add(m); G.rockets.push({ id, s, lat, tg, ow, ju, m, age: 0, y: null }); const q = T.at(s); if (camNear(q.x, q.z)) Snd.rocket(); }
   else if (type === "unrake") { const i = G.rakes.findIndex(r => r.id === a[0]); if (i >= 0) { const r = G.rakes[i]; scene.remove(r.m); G.rakes.splice(i, 1); Parts.burst(r.x, r.y + .5, r.z, 10, [0xc88a4c, 0xe23a2e], 7, .35, .6); if (camNear(r.x, r.z)) Snd.rake(); } }
+  else if (type === "fert") { const [id, s, lat, ju, ow] = a; if (Number.isFinite(s) && Number.isFinite(lat)) { addPatch(id, s, lat, ju, ow); const q = T.at(s); if (camNear(q.x, q.z)) Snd.grow(); } }
+  else if (type === "hive") { const [id, s, lat, ds, tl, ow, ju] = a; if (![s, lat, ds, tl].every(Number.isFinite)) return; const h = newHive(id, s, lat, ow, ju); h.s0 = s; h.l0 = lat; h.ds = ds; h.tl = tl; const q = T.at(s); if (camNear(q.x, q.z)) Snd.hop(); }
+  else if (type === "bees") { const [id, tg, s, lat, ow, ju] = a; if (!K[tg] || !Number.isFinite(s) || !Number.isFinite(lat)) return; const h = G.hives.find(h => h.id === id) || newHive(id, s, lat, ow, ju); h.ph = 2; h.age = 0; h.tg = tg; h.s = s; h.lat = lat; }
   else if (type === "stomp") { const v = K[a[0]], by = K[a[1]]; if (v && by && mine(v)) { if (v.shield > 0) { v.shield = 0; } else if (v.st !== 3 && v.inv <= 0) kill(v, by.i, "stomp"); } }
-  else if (type === "ko") { const v = K[a[0]], by = K[a[1]], how = a[2]; if (!v) return; const verb = { stomp: "mowed down", rocket: "gnomed", rake: "raked", ram: "bounced", water: "" }[how] ?? "got";
+  else if (type === "ko") { const v = K[a[0]], by = K[a[1]], how = a[2]; if (!v) return; const verb = { stomp: "mowed down", rocket: "gnomed", rake: "raked", ram: "bounced", bees: "stung", water: "" }[how] ?? "got";
     if (by && by !== v && how === "stomp" && mine(by)) by.kos++;
-    if (!G.attract) { feed(how === "water" ? `${v.name} went for a swim` : by && by !== v ? `${by.name} ${verb} ${v.name}` : `${v.name} found a rake`); for (const k of G.locals) { if (by === k && v !== k) pop(k, how === "stomp" ? `Mowed down ${v.name}!` : `Got ${v.name}!`, 1.4, "#ffd21f"); if (v === k) pop(k, { stomp: by ? `Mowed down by ${by.name}` : "Mowed down", rocket: "Gnomed!", rake: "Raked!", ram: "Bounced!", water: "Splash!" }[how] || "Ouch!", 1.5, "#ff8a70"); } }
-    const n = camNear(v.x, v.z); if (how === "stomp") { deathFx(v); if (n) Snd.stomp(); } else if (how === "water") { Parts.burst(v.x, T.waterY + .5, v.z, 40, [0xd6f6fa, 0x54bedc, 0xffffff], 13, .8, .9); if (n) Snd.splash(); } else if (how === "rocket") { Parts.burst(v.x, v.y + 1, v.z, 34, [0xffd21f, 0xff6e1e, 0xffffff, 0x555560], 12, .9, .7); if (n) Snd.boom(); } }
+    if (!G.attract) { feed(how === "water" ? `${v.name} went for a swim` : by && by !== v ? `${by.name} ${verb} ${v.name}` : `${v.name} found a rake`); for (const k of G.locals) { if (by === k && v !== k) pop(k, how === "stomp" ? `Mowed down ${v.name}!` : `${how === "bees" ? "Stung" : "Got"} ${v.name}!`, 1.4, "#ffd21f"); if (v === k) pop(k, { stomp: by ? `Mowed down by ${by.name}` : "Mowed down", rocket: "Gnomed!", rake: "Raked!", ram: "Bounced!", bees: "Bees! Boost or hop twice", water: "Splash!" }[how] || "Ouch!", 1.5, "#ff8a70"); } }
+    const n = camNear(v.x, v.z); if (how === "stomp") { deathFx(v); if (n) Snd.stomp(); } else if (how === "water") { Parts.burst(v.x, T.waterY + .5, v.z, 40, [0xd6f6fa, 0x54bedc, 0xffffff], 13, .8, .9); if (n) Snd.splash(); } else if (how === "rocket") { Parts.burst(v.x, v.y + 1, v.z, 34, [0xffd21f, 0xff6e1e, 0xffffff, 0x555560], 12, .9, .7); if (n) Snd.boom(); } else if (how === "bees") { Parts.burst(v.x, v.y + 1.5, v.z, 16, [0xffce28, 0x1c1a22, 0xffffff], 7, .3, .6, 4); if (n) Snd.bees(.25); } }
 }
 function deathFx(k) { const c = CHARS[k.ch]; Parts.burst(k.x, k.y + .8, k.z, 46, [c.kart, 0xffe14a, 0x33343e, 0x6ccc3c, 0xffffff], 14, .6, 1.1, 24); for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(k.m.wheels[i].spin.geometry, MAT.white); m.position.set(k.x, k.y + 1, k.z); scene.add(m); const a = i / 4 * TAU + .5; G.fx.push({ m, vx: Math.cos(a) * 7 + (k.nvx || Math.sin(k.mv) * k.sp) * .4, vy: 9 + i, vz: Math.sin(a) * 7 + (k.nvz || Math.cos(k.mv) * k.sp) * .4, t: 1.8, g: k.y + .4 }); } }
 
+// ---- fertilizer: a patch of tall grass on the road, mown cell by cell by whoever drives through
+const ROW = 1.2;
+function addPatch(id, s, lat, ju, ow) {
+  const s0 = Math.floor(s), hw = T.at(s).hw, w = ju ? hw - .3 : 4, c = ju ? 0 : clamp(lat, 4 - hw, hw - 4), rows = [], n = ju ? 15 : 9; for (let i = 0; i < 26 && rows.length < n; i++) if (!T.P[T.W(s0 - i)].gap) rows.push(T.W(s0 - i));
+  if (!rows.length) return; const cells = new Map(), list = [], cols = Math.floor(w * 2 / ROW);
+  for (const r of rows) for (let j = 0; j < cols; j++) { const l = c - w + (j + .5) * ROW, e = { cut: 0, i: list.length }; cells.set(r * 64 + j, e); for (let q = 0; q < 2; q++) { const ss = r + Math.random(), ll = l + (Math.random() - .5) * .9, o = T.at(ss); list.push({ e, x: o.x + o.rx * ll, y: o.gap ? -99 : T.height(o, ll) - .05, z: o.z + o.rz * ll, a: Math.random() * TAU, s: 1 + Math.random() * .5 }); } }
+  const m = new THREE.InstancedMesh(world.tuft, MAT.tuft, list.length), col = new THREE.Color(); m.frustumCulled = false; list.forEach((t, i) => m.setColorAt(i, col.setRGB(.95 + Math.random() * .3, 1.12, .55))); scene.add(m);
+  const p = { id, ow, c, w, ju, cols, cells, list, m, s0: rows[rows.length - 1], n: rows.length, age: 0, life: ju ? 28 : 20, dirty: true }; G.patches.push(p); drawPatch(p); while (G.patches.length > 12) dropPatch(G.patches.shift());
+  for (let i = 0; i < 24; i++) { const t = list[Math.floor(Math.random() * list.length)]; Parts.add(t.x, t.y + .4, t.z, 0, 3 + Math.random() * 4, 0, i & 1 ? 0x8cf06a : 0xb07a48, .45, .6, 10); }
+}
+function dropPatch(p) { scene.remove(p.m); p.m.dispose(); }
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+function drawPatch(p) { const u = clamp(p.age / .35, .02, 1), h = u * (1 + Math.sin(u * Math.PI) * .4) * clamp((p.life - p.age) / .5, .02, 1); p.list.forEach((t, i) => p.m.setMatrixAt(i, _m.compose(_p.set(t.x, t.y, t.z), _q.setFromAxisAngle(UP, t.a), _s.set(t.s, t.s * 1.25 * h * (t.e.cut ? .14 : 1), t.s)))); p.m.instanceMatrix.needsUpdate = true; p.dirty = false; }
+const cellAt = (p, s, lat) => { const j = Math.floor((lat - p.c + p.w) / ROW); return j < 0 || j >= p.cols ? null : p.cells.get(T.W(Math.floor(s)) * 64 + j); };
+const fertTall = (s, lat) => G.patches.some(p => { const e = cellAt(p, s, lat); return e && !e.cut; });
+function fertMow(s, lat) { let n = 0; for (const p of G.patches) for (const l of [-1.1, 0, 1.1]) { const e = cellAt(p, s, lat + l); if (e && !e.cut) { e.cut = 1; p.dirty = true; n++; } } return n; }
+function patches(dt) { for (let i = G.patches.length; i--;) { const p = G.patches[i]; p.age += dt; if (p.age >= p.life) { dropPatch(p); G.patches.splice(i, 1); } else if (p.dirty || p.age < .5 || p.life - p.age < .5) drawPatch(p); } }
+
+// ---- beehive: 0 thrown, 1 hovering where it burst, 2 chasing. The thrower's browser picks the target, the target's browser decides the sting.
+const BEE_V = 40; // slower than a boosting mower, so a boost outruns them
+const gapS = (a, b) => { let d = a - b; if (d > LEN / 2) d -= LEN; if (d < -LEN / 2) d += LEN; return d; };
+function newHive(id, s, lat, ow, ju) { const h = { id, ph: 0, s, lat, ow, ju, tg: -1, age: 0, y: null, sent: false, m: new THREE.Mesh(HIVE, MAT.white), sw: makeSwarm() }; h.m.visible = h.sw.visible = false; scene.add(h.m, h.sw); G.hives.push(h); return h; }
+function nearKart(s, lat, range, ...not) { let b = null, bd = range; for (const o of G.karts) { if (not.includes(o.i) || o.st === 3 || o.fin || o.bees > 0) continue; const d = Math.hypot(gapS(o.s, s) * T.STEP, o.lat - lat); if (d < bd) { bd = d; b = o; } } return b; }
+function sting(k, by, ju) { if (k.shield > 0) { k.shield = 0; k.inv = .5; if (G.locals.includes(k)) { Snd.fizzle(); pop(k, "Blocked!", .8); } return; } k.bees = 4; k.beeHop = 0; k.beeJu = ju; k.beeBy = by; emit("ko", k.i, by, "bees"); }
+function shake(k, won) { if (!(k.bees > 0) && won) return; k.bees = 0; if (won && G.locals.includes(k)) { pop(k, "Shook them off!", .9, "#8cf06a"); Snd.pick(); } if (k.beeJu) { k.beeJu = 0; const o = nearKart(k.s, k.lat, 45, k.i, k.beeBy); if (o) emit("bees", k.i * 1e5 + uid++, o.i, r2(k.s), r2(k.lat), k.beeBy, 0); } }
+function hives(dt) {
+  for (let i = G.hives.length; i--;) { const h = G.hives[i], o = G.karts[h.tg]; h.age += dt; let gone = false, q, y;
+    if (h.ph === 0) { const u = Math.min(1, h.age / .85); h.s = T.W(h.s0 + h.ds * u); h.lat = lerp(h.l0, h.tl, u); q = T.at(h.s); y = (q.gap ? q.y : T.height(q, h.lat)) + 1.4 + Math.sin(u * Math.PI) * 5; h.y = y; if (u >= 1) { h.ph = 1; h.age = 0; Parts.burst(q.x + q.rx * h.lat, y, q.z + q.rz * h.lat, 18, [0xffce4a, 0xf0a820, 0x7a4a2a], 8, .45, .6); if (camNear(q.x, q.z)) { Snd.crate(); Snd.bees(.2); } } }
+    else { if (h.ph === 1) { gone = h.age > 7; if (!h.sent && G.karts[h.ow] && mine(G.karts[h.ow])) { const t = nearKart(h.s, h.lat, h.age < .1 ? 40 : 14, h.ow); if (t) { h.sent = true; emit("bees", h.id, t.i, r2(h.s), r2(h.lat), h.ow, h.ju); } } }
+      else { const d = gapS(o.s, h.s), st = BEE_V / T.STEP * dt; h.s = (h.s + clamp(d, -st, st) + LEN) % LEN; h.lat += clamp(o.lat - h.lat, -16 * dt, 16 * dt); gone = h.age > 6 || o.st === 3 || (!mine(o) && o.bees > 0); if (!gone && mine(o) && Math.abs(d) < 1 && Math.abs(o.lat - h.lat) < 2 && Math.abs(o.y + 1.4 - h.y) < 2.4 && !o.st && !(o.inv > 0) && !(o.boost > 0)) { gone = true; sting(o, h.ow, h.ju); } }
+      q = T.at(h.s); y = (q.gap ? q.y : T.height(q, h.lat)) + 1.5; h.y = h.y === null ? y : lerp(h.y, y, 1 - Math.exp(-12 * dt)); }
+    const x = q.x + q.rx * h.lat, z = q.z + q.rz * h.lat; h.m.visible = h.ph === 0; h.sw.visible = h.ph > 0; h.m.position.set(x, h.y, z); h.m.rotation.set(h.age * 7, h.age * 3, 0); h.sw.position.set(x, h.y, z); h.sw.spin(G.t);
+    if (gone) { scene.remove(h.m, h.sw); G.hives.splice(i, 1); } }
+}
+
 // ---- hits
 function hurt(k, by, how) { if (k.st || k.inv > 0) return false; k.trick = k.trN = 0; if (k.shield > 0) { k.shield = 0; k.inv = .5; if (G.locals.includes(k)) { Snd.fizzle(); pop(k, "Blocked!", .8); } return false; }
-  k.drift = 0; k.meter = 0; k.boost = 0; k.stT = 0; k.clov = Math.max(0, k.clov - 3); if (how === "rocket" || how === "blast") { k.st = 2; k.vy = 13; k.ground = false; k.sp *= .35; } else k.st = 1; emit("ko", k.i, by, how === "blast" ? "rake" : how); return true; }
-function kill(k, by, how) { k.trick = k.trN = 0; k.st = 3; k.stT = 0; k.drift = 0; k.meter = 0; k.boost = 0; k.shield = 0; k.clov = Math.max(0, k.clov - 3); emit("ko", k.i, by, how); k.sp = 0; }
+  k.bees = 0; k.drift = 0; k.meter = 0; k.boost = 0; k.stT = 0; k.clov = Math.max(0, k.clov - 3); if (how === "rocket" || how === "blast") { k.st = 2; k.vy = 13; k.ground = false; k.sp *= .35; } else k.st = 1; emit("ko", k.i, by, how === "blast" ? "rake" : how); return true; }
+function kill(k, by, how) { k.trick = k.trN = 0; k.st = 3; k.bees = 0; k.stT = 0; k.drift = 0; k.meter = 0; k.boost = 0; k.shield = 0; k.clov = Math.max(0, k.clov - 3); emit("ko", k.i, by, how); k.sp = 0; }
 function respawn(k) { let s = k.s; for (const g of T.gaps) if (((k.s - g.s + 4) % LEN + LEN) % LEN < g.n + 5) s = g.s + g.n + 4; let ds = s - k.s; if (ds > LEN / 2) ds -= LEN; if (ds < -LEN / 2) ds += LEN; k.prog += ds; const q = T.at(s); k.s = ((s % LEN) + LEN) % LEN; k.lat = 0; k.q = q; k.x = q.x; k.z = q.z; k.y = q.y + 5; k.vy = 0; k.ground = false; k.hop = false; k.airT = 0; k.yaw = k.mv = Math.atan2(q.tx, q.tz); k.sp = 14; k.st = 0; k.inv = 2.2; k.px = k.pz = 0; }
 const vuln = k => k.st !== 3 && !(k.inv > 0);
-function boost(k, t) { k.boost = Math.min(3.2, Math.max(k.boost, 0) + t); k.bPop = .25; if (G.locals.includes(k)) Snd.boost(1 + k.chain * .15); }
+function boost(k, t) { if (k.bees > 0) shake(k, true); k.boost = Math.min(3.2, Math.max(k.boost, 0) + t); k.bPop = .25; if (G.locals.includes(k)) Snd.boost(1 + k.chain * .15); }
 function stompTarget(k) { let b = null, bd = 1e9; for (const o of G.karts) { if (o === k || !vuln(o) || o.y - k.y > 2) continue; const dx = o.x - k.x, dz = o.z - k.z, f = dx * Math.sin(k.mv) + dz * Math.cos(k.mv), r = Math.abs(dx * Math.cos(k.mv) - dz * Math.sin(k.mv)); if (f > -.5 && f < 8.5 && r < 3.2) { const d = f + r * 1.5; if (d < bd) { bd = d; b = o; } } } return b; }
 let uid = 1;
 function useItem(k) {
@@ -111,8 +149,10 @@ function useItem(k) {
   if (it === 1) boost(k, ju ? 2.4 : 1.6); else if (it === 2) { k.shield = ju ? 14 : 8; if (loc) Snd.shield(); }
   else if (it === 3) { const p = T.project(k.x - Math.sin(k.mv) * 3.2, k.z - Math.cos(k.mv) * 3.2, k.s); if (p.q.gap) return; emit("rake", k.i * 1e5 + uid++, r2(p.q.x + p.q.rx * p.lat), r2(T.height(p.q, p.lat)), r2(p.q.z + p.q.rz * p.lat), r2(p.s), r2(p.lat), r2(k.yaw), ju ? 1 : 0, k.i); }
   else if (it === 4) { let tg = -1, bd = 170; for (const o of G.karts) { const d = ((o.s - k.s) % LEN + LEN) % LEN; if (o !== k && o.st !== 3 && !o.fin && d < bd) { bd = d; tg = o.i; } } emit("rocket", k.i * 1e5 + uid++, r2(k.s + 1.6), r2(k.lat), tg, k.i, ju ? 1 : 0); }
+  else if (it === 5) emit("fert", k.i * 1e5 + uid++, r2(((k.s - 2) % LEN + LEN) % LEN), r2(k.lat), ju ? 1 : 0, k.i);
+  else if (it === 6) { let d = 22, tl = k.lat, bd = 45; for (const o of G.karts) { const a = ((o.s - k.s) % LEN + LEN) % LEN; if (o !== k && o.st !== 3 && !o.fin && a > 2 && a < bd) { bd = a; d = a + o.sp * .85 / T.STEP; tl = o.lat; } } emit("hive", k.i * 1e5 + uid++, r2(k.s), r2(k.lat), r2(d), r2(clamp(tl, -7, 7)), k.i, ju ? 1 : 0); }
 }
-function rollItem(k) { const r = Math.random(), p = (k.rank - 1) / 7; const w = [lerp(.18, .42, p), lerp(.32, .12, p), lerp(.42, .08, p), lerp(.08, .38, p)]; let a = 0; for (let i = 0; i < 4; i++) { a += w[i]; if (r < a) return i + 1; } return 1; }
+function rollItem(k) { const r = Math.random(), p = (k.rank - 1) / 7; const w = [lerp(.15, .36, p), lerp(.26, .10, p), lerp(.28, .05, p), lerp(.07, .30, p), lerp(.20, .05, p), lerp(.04, .14, p)]; let a = 0; for (let i = 0; i < w.length; i++) { a += w[i]; if (r < a) return i + 1; } return 1; }
 
 // ---- driving
 function physics(k, I, dt) {
@@ -122,7 +162,8 @@ function physics(k, I, dt) {
   const ctl = live && !k.st; if (!live) { k.gasT = I.gas ? k.gasT + dt : 0; k.pa = I.a; k.pb = I.b; k.pi = I.i; k.steer = I.steer; return; }
   if (!k.launched) { k.launched = true; if (k.gasT > .1 && k.gasT < .75) { boost(k, 1); if (loc) pop(k, "Perfect start!", 1); } else if (G.t < 1) k.sp = 0; }
   const aP = ctl && I.a && !k.pa, bP = ctl && I.b && !k.pb, iP = ctl && I.i && !k.pi; k.pa = I.a; k.pb = I.b; k.pi = I.i;
-  const st = ctl ? clamp(I.steer, -1, 1) : 0; k.steer += (st - k.steer) * (1 - Math.exp(-(k.drift ? 8 : 12) * dt));
+  if (k.bees > 0) { if (loc && Math.floor(k.bees * 5) !== Math.floor((k.bees - dt) * 5)) Snd.bees(.1); k.bees -= dt; if (k.bees <= 0) shake(k, false); }
+  const st = ctl ? clamp(I.steer + (k.bees > 0 ? Math.sin(G.t * 9 + k.i) * .4 : 0), -1, 1) : 0; k.steer += (st - k.steer) * (1 - Math.exp(-(k.drift ? 8 : 12) * dt));
   if (k.roll > 0) { k.roll -= dt; if (loc && Math.floor(k.roll * 12) !== Math.floor((k.roll + dt) * 12)) Snd.tick(); if (k.roll <= 0) { k.roll = 0; k.item = rollItem(k); if (loc) Snd.got(); } }
   if (iP && k.item && !k.roll) useItem(k);
 
@@ -133,15 +174,17 @@ function physics(k, I, dt) {
     else { if (k.chain < 3) k.meter = Math.min(1, k.meter + dt / 1.25);
       if (tap && k.chain < 3) { if (k.meter > .5) turbo(); else { k.chain = 3; if (loc) Snd.fizzle(); } k.meter = 0; }
     } }
-  else if ((aP || bP) && k.ground) { k.ground = false; k.hop = true; k.airT = 0; k.vy = 10 + clamp(k.vyG, 0, 6) * .7; k.armed = true; k.slideKey = aP ? "a" : "b"; k.squash = -.2; if (loc) Snd.hop(); }
+  else if ((aP || bP) && k.ground) { k.ground = false; k.hop = true; k.airT = 0; k.vy = 10 + clamp(k.vyG, 0, 6) * .7; k.armed = true; k.slideKey = aP ? "a" : "b"; k.squash = -.2; if (loc) Snd.hop(); if (k.bees > 0 && ++k.beeHop >= 2) shake(k, true); }
   else if ((aP || bP) && !k.ground && !k.trick && ctl && airLeft(k) > TRICK + .06) { k.trick = Math.abs(st) < .3 ? 1 : st < 0 ? 2 : 3; k.trT = 0; k.armed = true; k.slideKey = aP ? "a" : "b"; if (loc) Snd.tone(420, 1100, .3, "triangle", .3); }
   if (k.trick) { k.trT += dt; if (k.trT >= TRICK) { if (loc) { pop(k, k.trN ? `Stunt x${k.trN + 1}!` : k.trick === 1 ? "Flip!" : "Barrel roll!", .7, "#ffd21f"); Snd.pick(); } k.trick = 0; k.trN++; } }
+  // a slide starts if a hop key is down at touchdown; letting go and pressing again in the air is fine
+  if (!k.ground && ctl && !k.drift && (I.a || I.b)) { k.armed = true; if (!(k.slideKey === "a" ? I.a : I.b)) k.slideKey = I.a ? "a" : "b"; }
   if (k.armed && !(k.slideKey === "a" ? I.a : I.b)) k.armed = false;
   if (k.armed && k.ground && Math.abs(st) > .3 && k.sp > 13 && !k.drift) { k.drift = Math.sign(st); k.meter = 0; k.chain = 0; }
 
   // speed
-  const off = Math.abs(k.lat) > k.q.hw, tall = off && k.ground && Grass.tall(k.s + 1, k.lat), bo = k.boost > 0;
-  const stat = statOf(k); let top = (30 * stat.top + k.clov * .15) * (k.aiK || 1) + (bo ? 12 : 0); if (tall) { k.slow = .12; } k.slow = Math.max(0, (k.slow || 0) - dt); if (k.slow) top *= bo ? .84 : .52; else if (off) top *= .95; if (k.drift) top *= .97;
+  const off = Math.abs(k.lat) > k.q.hw, tall = k.ground && (off && Grass.tall(k.s + 1, k.lat) || fertTall(k.s + 1, k.lat)), bo = k.boost > 0;
+  const stat = statOf(k); let top = (30 * stat.top + k.clov * .15) * (k.aiK || 1) + (bo ? 12 : 0); if (tall) { k.slow = .12; } k.slow = Math.max(0, (k.slow || 0) - dt); if (k.slow) top *= bo ? .84 : .52; else if (off) top *= .95; if (k.drift) top *= .97; if (k.bees > 0) top *= .74; k.wet = k.ground && T.wetAt(k.s, k.lat) ? .25 : Math.max(0, (k.wet || 0) - dt);
   k.boost = Math.max(0, k.boost - dt); k.bPop = Math.max(0, (k.bPop || 0) - dt);
   if (k.st) k.sp *= Math.exp(-(k.st === 1 ? 2.2 : 1.2) * dt);
   else if (I.brake && ctl) k.sp = k.sp > 0 ? k.sp - 42 * dt : Math.max(-9, k.sp - 14 * dt);
@@ -149,7 +192,7 @@ function physics(k, I, dt) {
   else k.sp *= Math.exp(-.9 * dt);
   const grip = Math.min(1, Math.abs(k.sp) / 9) * Math.sign(k.sp);
   const into = k.steer * k.drift, rate = k.drift ? k.drift * (.62 + into * (into > 0 ? .75 : .85)) : k.steer * (k.ground ? 1.6 : k.armed ? .6 : 1.3) * (I.brake && k.sp > 4 ? 1.35 : 1);
-  k.yaw -= rate * stat.turn * grip * dt; k.mv += wrapA(k.yaw - k.mv) * (1 - Math.exp(-(k.drift ? 6 : k.ground ? 9 : 3) * dt));
+  k.yaw -= rate * stat.turn * grip * dt; k.mv += wrapA(k.yaw - k.mv) * (1 - Math.exp(-(k.wet ? 1.9 : k.drift ? 6 : k.ground ? 9 : 3) * dt));
 
   // hop assist: a small tug towards a rival you are leaping at
   if (k.hop && !k.ground && k.airT > .08) { const o = stompTarget(k); if (o) { const dx = o.x - k.x, dz = o.z - k.z, d = Math.hypot(dx, dz) || 1, v = Math.min(d / dt, 11); k.x += dx / d * v * dt; k.z += dz / d * v * dt; } }
@@ -181,11 +224,13 @@ function bot(k, dt) {
   if (!k.item && !k.roll) { let b = 24, bl = null; for (const c of T.crates) { const d = ahead(c.s); if (d > 2 && d < b + .1 && !c.t && (bl === null || Math.abs(c.lat - k.lat) < Math.abs(bl - k.lat))) { b = d; bl = c.lat; } } if (bl !== null) lane = bl; }
   for (const p of T.pads) { const d = ahead(p.s); if (d < 26 && k.i % 2 === 0) lane = p.lat; }
   for (const r of G.rakes) { const d = ahead(r.s); if (d < 16 && Math.abs(r.lat - k.lat) < 2.4 && (r.id + k.i) % 4) lane = r.lat + (r.lat > 0 ? -4 : 4); }
+  for (const p of G.patches) { const d = ahead(p.s0); if (!p.ju && d < 28 && (p.id + k.i) % 3) lane = p.c > 0 ? p.c - p.w - 1.6 : p.c + p.w + 1.6; }
   for (const c of T.kicks) { const d = ahead(c.s); if (d < 24 && (k.i + c.s) % 3 === 0) lane = c.lat; }
   const la = 4 + k.sp * .3, q = T.at(k.s + la), l = clamp(lane, -q.hw + 1.4, q.hw - 1.4), dy = wrapA(Math.atan2(q.x + q.rx * l - k.x, q.z + q.rz * l - k.z) - k.yaw); I.steer = clamp(-dy * 3.2, -1, 1); if (Math.abs(dy) > .8 && k.sp > 16) { I.gas = false; }
   k.aiB -= dt; if (k.aiB < 0) { k.aiB = [7, 4.5, 3][G.diff] * (.7 + Math.random() * .7); if (Math.abs(I.steer) > .15 && !k.fin) boost(k, .7); }
-  if (k.item && k.aiT < 0 && !k.fin) { const it = k.item, behind = G.karts.some(o => o !== k && ahead(o.s) > LEN - 14), inc = G.rockets.some(r => r.tg === k.i), front = G.karts.some(o => o !== k && ahead(o.s) < 90 && ahead(o.s) > 2); if ((it === 1 && Math.abs(I.steer) < .4) || (it === 2 && (inc || Math.random() < dt * .25)) || (it === 3 && (behind || Math.random() < dt * .1)) || (it === 4 && front && Math.random() < dt * .8)) { I.i = true; k.pi = false; k.aiT = 3 + Math.random() * 4; } }
+  if (k.item && k.aiT < 0 && !k.fin) { const it = k.item, behind = G.karts.some(o => o !== k && ahead(o.s) > LEN - 14), inc = G.rockets.some(r => r.tg === k.i), front = G.karts.some(o => o !== k && ahead(o.s) < 90 && ahead(o.s) > 2); if ((it === 1 && Math.abs(I.steer) < .4) || (it === 2 && (inc || Math.random() < dt * .25)) || ((it === 3 || it === 5) && (behind || Math.random() < dt * .1)) || ((it === 4 || it === 6) && front && Math.random() < dt * .8)) { I.i = true; k.pi = false; k.aiT = 3 + Math.random() * 4; } }
   if (!k.ground && !k.hop && !k.trick && k.airT > .05 && Math.random() < dt * [1.5, 3, 5][G.diff]) { I.a = true; k.pa = false; }
+  if (k.bees > 0 && k.ground && Math.random() < dt * [.5, 1, 1.8][G.diff]) { I.a = true; k.pa = false; }
   k.hopCd -= dt; if (k.hopCd < 0 && k.ground && !k.fin) { const o = stompTarget(k); if (o) { k.hopCd = [5, 3, 1.8][G.diff] * (.6 + Math.random()); if (Math.random() < [.25, .5, .75][G.diff]) { I.a = true; k.pa = false; } } else k.hopCd = .25; }
   return I;
 }
@@ -198,7 +243,7 @@ function interactions(dt) {
   for (const k of K) { if (k.st === 3) continue;
     for (const c of T.crates) if (!c.t && (c.p[0] - k.x) ** 2 + (c.p[2] - k.z) ** 2 < 4 && Math.abs(c.p[1] - k.y - .9) < 2) { c.t = 4; Parts.burst(c.p[0], c.p[1], c.p[2], 14, [0xd6924a, 0xb06c30, 0xffec5c], 8, .5, .6); if (mine(k) && !k.item && !k.roll) k.roll = 1.1; if (G.locals.includes(k)) Snd.crate(); }
     for (const c of T.clovers) if (!c.t && (c.p[0] - k.x) ** 2 + (c.p[2] - k.z) ** 2 < 3.2 && Math.abs(c.p[1] - k.y - .8) < 1.8) { c.t = 9; if (mine(k)) k.clov = Math.min(10, k.clov + 1); if (G.locals.includes(k)) { Snd.pick(); if (k.clov === 10) pop(k, "Items powered up!", .9, "#8cf06a"); } }
-    if (Math.abs(k.lat) > k.q.hw - .5 && k.ground && k.sp > 3 && Grass.mow(k.s, k.lat)) { k.cutT = .15; const v = k.sp * .3; for (let i = 0; i < 5; i++) Parts.add(k.x - Math.cos(k.yaw) * 1.2, k.y + .5, k.z + Math.sin(k.yaw) * 1.2, -Math.cos(k.yaw) * (4 + Math.random() * 5) + Math.sin(k.mv) * v, 3 + Math.random() * 5, Math.sin(k.yaw) * (4 + Math.random() * 5) + Math.cos(k.mv) * v, [0x7cd040, 0x4fa030, 0xb4e868][i % 3], .35, .7, 16); }
+    if (k.ground && k.sp > 3 && ((Math.abs(k.lat) > k.q.hw - .5 && Grass.mow(k.s, k.lat)) | fertMow(k.s, k.lat))) { k.cutT = .15; const v = k.sp * .3; for (let i = 0; i < 5; i++) Parts.add(k.x - Math.cos(k.yaw) * 1.2, k.y + .5, k.z + Math.sin(k.yaw) * 1.2, -Math.cos(k.yaw) * (4 + Math.random() * 5) + Math.sin(k.mv) * v, 3 + Math.random() * 5, Math.sin(k.yaw) * (4 + Math.random() * 5) + Math.cos(k.mv) * v, [0x7cd040, 0x4fa030, 0xb4e868][i % 3], .35, .7, 16); }
     if (mine(k)) for (const r of G.rakes) if ((r.age > .7 || r.ow !== k.i) && (r.x - k.x) ** 2 + (r.z - k.z) ** 2 < 2.9 && Math.abs(k.y - r.y) < .7) { emit("unrake", r.id); hurt(k, r.ow, r.ju ? "blast" : "rake"); break; } }
   for (let i = G.rakes.length; i--;) G.rakes[i].age += dt;
   for (let i = G.rockets.length; i--;) { const r = G.rockets[i], o = K[r.tg]; r.age += dt; let gone = r.age > 7; r.s = (r.s + (r.ju ? 62 : 52) / T.STEP * dt) % LEN;
@@ -211,7 +256,7 @@ function interactions(dt) {
 function tick(dt) {
   if (G.paused) return; G.t += dt; const now = performance.now(); let any = false;
   for (const k of G.karts) { if (mine(k)) { const loc = G.locals.indexOf(k); if (loc < 0 || k.fin) k.I = bot(k, dt); else { k.I = readInput(loc); k.aiK = 1; } physics(k, k.I, dt); } else remote(k, dt); }
-  interactions(dt);
+  interactions(dt); patches(dt); hives(dt);
   G.order = G.karts.slice().sort((a, b) => (a.fin || 1e9) - (b.fin || 1e9) || b.prog - a.prog); G.order.forEach((k, i) => k.rank = i + 1);
   for (let i = G.fx.length; i--;) { const f = G.fx[i]; f.t -= dt; f.vy -= 28 * dt; f.m.position.x += f.vx * dt; f.m.position.y += f.vy * dt; f.m.position.z += f.vz * dt; f.m.rotation.x += 9 * dt; if (f.m.position.y < f.g) { f.m.position.y = f.g; f.vy *= -.5; } if (f.t < 0) { scene.remove(f.m); G.fx.splice(i, 1); } }
 }
@@ -242,11 +287,12 @@ function drawKart(k, dt, t) {
   wheels.forEach((w, i) => { w.spin.rotation.x += k.sp / w.r * dt; if (i < 2) w.rotation.y = -(k.steer + (k.drift ? -k.drift * .9 : 0)) * .45; });
   const gy = k.q.gap ? k.y : T.height(k.q, k.lat), a = clamp(1 - (k.y - gy) / 9, .3, 1); sh.position.set(k.x, gy + .07, k.z); sh.rotation.set(-slope, k.yaw, 0, "YXZ"); sh.scale.setScalar(a);
   shield.visible = k.shield > 0; if (shield.visible) { shield.rotation.set(t, t * 1.7, 0); shield.scale.setScalar(1 + Math.sin(t * 9) * .04); }
+  if (k.bees > 0 && !k.m.swarm) g.add(k.m.swarm = makeSwarm()); if (k.m.swarm) { k.m.swarm.visible = k.bees > 0; k.m.swarm.position.y = 1.9; k.m.swarm.spin(t); }
   if (!vis || k.st === 3) return; const fx = Math.sin(yaw), fz = Math.cos(yaw), hot = k.meter > .5, ex = k.x + Math.cos(yaw) * .42 + fx * .62, ez = k.z - Math.sin(yaw) * .42 + fz * .62;
   k.puff = (k.puff || 0) - dt; if (k.puff < 0) { k.puff = k.boost > 0 ? .012 : k.drift ? .03 : .11;
     if (k.boost > 0) { Parts.add(ex, k.y + 2, ez, -fx * 8, 1, -fz * 8, Math.random() < .5 ? 0xffd21f : 0xff6a1e, .7, .28, 0, -1); for (const q of [-1, 1]) Parts.add(k.x - fx * 1.7 + Math.cos(yaw) * q * .6, k.y + .6, k.z - fz * 1.7 - Math.sin(yaw) * q * .6, -fx * 6, .5, -fz * 6, Math.random() < .4 ? 0xffffff : 0xff8a20, .75, .25, 0, -1.4); }
     else Parts.add(ex, k.y + 2, ez, 0, 2, 0, hot && k.drift ? 0x22222c : 0xe4e4e0, hot ? .55 : .3, .5, 0, .8);
-    if (k.drift && k.ground) for (const q of [-1, 1]) Parts.add(k.x - fx * .9 + Math.cos(yaw) * q, k.y + .2, k.z - fz * .9 - Math.sin(yaw) * q, (Math.random() - .5) * 3, 1.5, (Math.random() - .5) * 3, hot ? 0xff5a30 : k.q.gap ? 0xffffff : 0xe8cc98, .5, .4, 0, 1); }
+    if (k.drift && k.ground) for (const q of [-1, 1]) Parts.add(k.x - fx * .9 + Math.cos(yaw) * q, k.y + .2, k.z - fz * .9 - Math.sin(yaw) * q, (Math.random() - .5) * 3, 1.5, (Math.random() - .5) * 3, T.wetAt(k.s, k.lat) ? 0x9fe4f4 : hot ? 0xff5a30 : k.q.gap ? 0xffffff : 0xe8cc98, .5, .4, 0, 1); if (k.ground && k.sp > 6 && !k.drift && T.wetAt(k.s, k.lat)) for (const q of [-1, 1]) Parts.add(k.x + Math.cos(yaw) * q, k.y + .2, k.z - Math.sin(yaw) * q, Math.cos(yaw) * q * 4, 3, -Math.sin(yaw) * q * 4, 0xc4f0fa, .4, .4, 12); }
 }
 
 // ---- cameras
@@ -258,7 +304,9 @@ function chase(cam, k, c, dt) {
 function showreel(cam, t) { const n = Math.floor(t / 7), k = G.karts[(n * 3) % 8]; if (!k) return; const mode = n % 3, u = t % 7, W2 = innerWidth > 620; const a = k.mv + (mode === 0 ? 2.6 + u * .1 : mode === 1 ? -2.3 - u * .12 : Math.PI - .5), d = 9 + (mode === 2 ? 4 : 0); cam.position.set(k.x - Math.sin(a) * d, k.y + 3 + mode, k.z - Math.cos(a) * d); cam.lookAt(k.x, k.y + 1.2, k.z); if (W2) cam.rotateY(.28); cam.fov = 60; cam.updateProjectionMatrix(); }
 
 // ---- HUD
-const ICON = ["", `<path d="M6 34h22l-4 12 26-24H32l6-14z" fill="#ff6a1e" stroke="#1d2433" stroke-width="4" stroke-linejoin="round"/>`, `<circle cx="28" cy="28" r="21" fill="#8ed6ff" stroke="#1d2433" stroke-width="4"/><path d="M16 24a14 14 0 0 1 11-10" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/>`, `<path d="M42 8 18 36" stroke="#1d2433" stroke-width="9" stroke-linecap="round"/><path d="M42 8 18 36" stroke="#d6924a" stroke-width="4" stroke-linecap="round"/><path d="m8 27 21 19M10 30l-5 8m11-2-5 8m11-3-5 8m12-3-5 7" stroke="#1d2433" stroke-width="5" stroke-linecap="round"/>`, `<path d="M28 3 42 27H14z" fill="#e23a2e" stroke="#1d2433" stroke-width="4" stroke-linejoin="round"/><circle cx="28" cy="31" r="9" fill="#f3b88c" stroke="#1d2433" stroke-width="3"/><path d="M17 32c1 12 8 17 11 20 3-3 10-8 11-20-4 6-18 6-22 0z" fill="#fff" stroke="#1d2433" stroke-width="3" stroke-linejoin="round"/>`].map(s => s && `<svg viewBox="0 0 56 56">${s}</svg>`);
+const ICON = ["", `<path d="M6 34h22l-4 12 26-24H32l6-14z" fill="#ff6a1e" stroke="#1d2433" stroke-width="4" stroke-linejoin="round"/>`, `<circle cx="28" cy="28" r="21" fill="#8ed6ff" stroke="#1d2433" stroke-width="4"/><path d="M16 24a14 14 0 0 1 11-10" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/>`, `<path d="M42 8 18 36" stroke="#1d2433" stroke-width="9" stroke-linecap="round"/><path d="M42 8 18 36" stroke="#d6924a" stroke-width="4" stroke-linecap="round"/><path d="m8 27 21 19M10 30l-5 8m11-2-5 8m11-3-5 8m12-3-5 7" stroke="#1d2433" stroke-width="5" stroke-linecap="round"/>`, `<path d="M28 3 42 27H14z" fill="#e23a2e" stroke="#1d2433" stroke-width="4" stroke-linejoin="round"/><circle cx="28" cy="31" r="9" fill="#f3b88c" stroke="#1d2433" stroke-width="3"/><path d="M17 32c1 12 8 17 11 20 3-3 10-8 11-20-4 6-18 6-22 0z" fill="#fff" stroke="#1d2433" stroke-width="3" stroke-linejoin="round"/>`,
+  `<path d="M12 14c4 3 28 3 32 0l3 35c-6 4-32 4-38 0z" fill="#4fc14a" stroke="#1d2433" stroke-width="4" stroke-linejoin="round"/><path d="M12 14 9 5c8 4 30 4 38 0l-3 9c-6 3-26 3-32 0z" fill="#fff6dc" stroke="#1d2433" stroke-width="4" stroke-linejoin="round"/><path d="M28 44V30m0 6c-9 0-10-6-10-10 7 0 10 4 10 10zm0-3c0-6 3-9 10-9 0 6-3 9-10 9z" fill="#fff6dc" stroke="#fff6dc" stroke-width="3" stroke-linejoin="round"/>`,
+  `<path d="M28 4c8 0 11 5 11 9 5 1 8 5 7 10 5 4 5 11 0 14 0 6-5 9-10 9-2 5-14 5-16 0-5 0-10-3-10-9-5-3-5-10 0-14-1-5 2-9 7-10 0-4 3-9 11-9z" fill="#ffce28" stroke="#1d2433" stroke-width="4" stroke-linejoin="round"/><path d="M17 13h22M10 23h36M10 37h36" stroke="#d98a10" stroke-width="4" stroke-linecap="round"/><circle cx="28" cy="30" r="6" fill="#4a2a12" stroke="#1d2433" stroke-width="2"/>`].map(s => s && `<svg viewBox="0 0 56 56">${s}</svg>`);
 let huds = [];
 function buildHuds() {
   $("huds").innerHTML = G.locals.map(() => `<div class="hud"><div class="list t o"></div><div class="item off"></div><div class="clov t o"></div><div class="lap t o"></div><div class="pos t o"></div><canvas class="map" width="260" height="208"></canvas><div class="pips t o"></div><div class="meter"><i></i></div><div class="msg t o"></div><div class="warn t o" hidden>Gnome incoming!</div><div class="ret t o" hidden>▼</div><div class="tags"></div></div>`).join("");
@@ -271,15 +319,17 @@ const bg = (() => { const c = document.createElement("canvas"); c.width = 260; c
 const time = s => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, "0")}`, setT = (h, k, v, html) => { if (h.c[k] !== v) { h.c[k] = v; html ? h[k].innerHTML = v : h[k].textContent = v; } };
 const pv = new THREE.Vector3();
 function place(h, el, k, cam, up) { pv.set(k.x, k.y + up, k.z).project(cam); const on = pv.z < 1 && Math.abs(pv.x) < 1.1; el.hidden = !on; if (on) el.style.transform = `translate(${((pv.x + 1) / 2 * h.el.clientWidth).toFixed(1)}px,${((1 - pv.y) / 2 * h.el.clientHeight).toFixed(1)}px) translate(-50%,-100%)`; }
+const TAG_R = 32; // metres within which a name shows
 let hudN = 0;
 function hud(now) {
   hudN++; huds.forEach((h, i) => { const k = h.k; h.meter.firstChild.style.width = (k.drift ? clamp(k.meter, 0, 1) * 100 : 0) + "%"; h.meter.firstChild.className = k.meter > .5 ? "hot" : "";
     const tg = !k.fin && !k.st ? stompTarget(k) : null; if (tg) place(h, h.ret, tg, cams[i], 3 + Math.sin(now / 90) * .2); else h.ret.hidden = true;
-    if (huds.length === 1) { const hs = G.karts.filter(o => o.owner && o !== k); while (h.tags.children.length < hs.length) { const d = document.createElement("div"); d.className = "tag t o"; h.tags.append(d); } [...h.tags.children].forEach((d, j) => { const o = hs[j]; if (!o || o.st === 3 || (o.x - k.x) ** 2 + (o.z - k.z) ** 2 > 6400) { d.hidden = true; return; } if (d.textContent !== o.name) d.textContent = o.name; place(h, d, o, cams[i], 4); }); }
+    const hs = G.karts.filter(o => o !== k); while (h.tags.children.length < hs.length) { const d = document.createElement("div"); d.className = "tag t o"; h.tags.append(d); } // names of nearby racers, fading out with distance
+    [...h.tags.children].forEach((d, j) => { const o = hs[j], r = o ? Math.hypot(o.x - k.x, o.z - k.z) : 1e9; if (r > TAG_R || o.st === 3 || (o.x - cams[i].position.x) ** 2 + (o.z - cams[i].position.z) ** 2 < 25) { d.hidden = true; return; } if (d.textContent !== o.name) d.textContent = o.name; d.style.opacity = clamp((TAG_R - r) / 8, 0, 1).toFixed(2); place(h, d, o, cams[i], 3.6); });
     if (h.msgT && now > h.msgT) { h.msg.replaceChildren(); h.msgT = 0; }
     if (hudN % 4) return; setT(h, "pos", `${k.rank}<sup>${ord(k.rank).slice(1)}</sup>`, 1); const L = clamp(Math.floor(k.prog / LEN) + 1, 1, G.laps); if (L > k.lastLap && k.lastLap && !k.fin) { Snd.lap(); pop(k, L === G.laps ? "Final lap!" : "Lap " + L, 1.2); } if (L > k.lastLap) k.lastLap = L; setT(h, "lap", `Lap ${L}/${G.laps}<small>${time(Math.max(0, k.fin || G.t))}</small>`, 1);
-    const ic = k.roll > 0 ? 1 + Math.floor(now / 90) % 4 : k.item; setT(h, "item", ICON[ic] || "", 1); h.item.className = "item" + (ic ? "" : " off") + (k.clov >= 10 ? " ju" : ""); setT(h, "clov", "♣ " + k.clov); h.clov.classList.toggle("full", k.clov >= 10); setT(h, "pips", k.drift ? "●".repeat(k.chain) : "");
-    const inc = G.rockets.some(r => r.tg === k.i); h.warn.hidden = !inc; if (inc && hudN % 12 === 0) Snd.warn();
+    const ic = k.roll > 0 ? 1 + Math.floor(now / 90) % (ICON.length - 1) : k.item; setT(h, "item", ICON[ic] || "", 1); h.item.className = "item" + (ic ? "" : " off") + (k.clov >= 10 ? " ju" : ""); setT(h, "clov", "♣ " + k.clov); h.clov.classList.toggle("full", k.clov >= 10); setT(h, "pips", k.drift ? "●".repeat(k.chain) : "");
+    const gn = G.rockets.some(r => r.tg === k.i), inc = gn || G.hives.some(b => b.ph === 2 && b.tg === k.i); h.warn.hidden = !inc && !(k.bees > 0); setT(h, "warn", gn ? "Gnome incoming!" : inc ? "Bees incoming!" : "Boost or hop twice!"); if (inc && hudN % 12 === 0) Snd.warn();
     if (huds.length === 1) { const key = G.order.map(o => o.i + (o.st === 3 ? "x" : "")).join(); if (h.c.key !== key) { h.c.key = key; h.list.innerHTML = G.order.map((o, j) => `<div class="${o === k ? "me" : ""} ${o.st === 3 ? "ko" : ""}"><b>${j + 1}</b><img alt="" src="${FACES[o.ch]}"></div>`).join(""); }
       const x = h.map.getContext("2d"); x.clearRect(0, 0, 260, 208); const { MB, bg } = mapOf[LV]; x.drawImage(bg, 0, 0); for (const o of G.order.slice().reverse()) { const [a, b] = MB(o.x, o.z); x.beginPath(); x.arc(a, b, o === k ? 11 : 7.5, 0, TAU); x.fillStyle = "#" + CHARS[o.ch].kart.toString(16).padStart(6, "0"); x.fill(); x.lineWidth = o === k ? 5 : 3; x.strokeStyle = o === k ? "#fff" : "#1d2433"; x.stroke(); } } });
   if (!G.attract) { const c = G.t < 0 ? Math.ceil(-G.t) : 0; if (c !== G.cd) { if (c <= 3 && G.cd > c) { Snd.count(c === 0); G.locals.forEach(k => pop(k, c ? String(c) : "Mow!", c ? .8 : .9, c ? "#fff" : "#8cf06a")); } G.cd = c; }
@@ -291,7 +341,7 @@ function fillResults() { const over = G.locals.every(k => k.fin); $("restitle").
 function togglePause() { if (G.attract) return; if (!$("res").hidden) { if (!G.locals.every(k => k.fin)) { $("res").hidden = true; G.paused = false; } return; } G.paused = S.net instanceof Net.SoloLink; showResults(); }
 
 // ---- menus
-const views = ["main", "split", "level", "online", "room"]; let view = "main"; const show = v => { view = v; for (const x of views) $("v-" + x).hidden = x !== v; $("logo").hidden = v === "room" && innerHeight < 690; };
+const views = ["main", "split", "level", "online", "room"]; let view = "main"; const show = v => { view = v; for (const x of views) $("v-" + x).hidden = x !== v; $("logo").hidden = (v === "room" && innerHeight < 690) || (v === "level" && innerHeight < 790); };
 function faces(el, key) { const card = document.createElement("div"); card.className = "stats"; card.setAttribute("aria-live", "polite"); el.after(card); el.innerHTML = FACES.map((f, i) => `<button aria-label="${CHARS[i].n}" title="${CHARS[i].n}, ${TYPES[CHARS[i].type].label.toLowerCase()}" data-i="${i}"><img alt="" src="${f}"></button>`).join(""); const upd = () => { for (const b of el.children) b.setAttribute("aria-pressed", b.dataset.i == Opt[key]); $("name").placeholder = CHARS[Opt.char].n; const c = CHARS[Opt[key]], y = TYPES[c.type]; card.innerHTML = `<div><b class="t">${c.n}</b><span>${y.label}</span></div><dl>${["Speed", "Turning"].map((n, i) => `<dt>${n}</dt><dd aria-label="${y.bar[i]} percent"><i style="width:${y.bar[i]}%"></i></dd>`).join("")}</dl>`; }; el.onclick = e => { const b = e.target.closest("button"); if (!b) return; Opt[key] = +b.dataset.i; store.set(key, Opt[key]); upd(); Snd.init(); Snd.ui(); }; upd(); }
 function seg(el, items, key) { el.innerHTML = items.map(([v, n]) => `<button data-v="${v}">${n}</button>`).join(""); const upd = () => { for (const b of el.children) b.setAttribute("aria-pressed", b.dataset.v == Opt[key]); }; el.onclick = e => { const b = e.target.closest("button"); if (b) { Opt[key] = +b.dataset.v; segs.forEach(f => f()); } }; upd(); return upd; }
 faces($("f1"), "char"); faces($("f2"), "char2"); const segs = []; for (const el of document.querySelectorAll(".lapsel")) segs.push(seg(el, [[3, "3 laps"], [5, "5 laps"]], "laps")); for (const el of document.querySelectorAll(".diffsel")) segs.push(seg(el, [[0, "Easy"], [1, "Normal"], [2, "Hard"]], "diff"));

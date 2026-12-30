@@ -105,7 +105,11 @@ const TX = {
   rock: tex((x, y) => { const p = near(slab, x, y); if (p[2] - p[0] < 1.4) return shade([120, 88, 78], .8 + R0() * .15); return shade([206, 158, 124], .8 + p[1] * .26 + R0() * .07 - (y % 9 === 0 ? .08 : 0)); }),
   surf: tex((x, y) => { const i = x >> 4, e = Math.abs(x % 16 - 7.5), h = 62 - (i % 2) * 5, w = 6.6 * Math.sqrt(clamp((h - y) / 26, 0, 1)); if (y > h || e > w) return [0, 0, 0, 0]; const A = [[238, 72, 58], [40, 176, 186], [255, 206, 40], [255, 128, 158]][i], B = [[255, 246, 226], [255, 246, 226], [238, 92, 48], [70, 90, 190]][i]; return shade(e < 1.6 || (y > 26 && y < 34) ? B : A, e > w - 1.2 ? .74 : 1); }),
   ramp: tex((x, y) => { const v = (y + Math.abs(x - 31.5)) % 32 < 16; return shade(v ? [244, 74, 56] : [255, 248, 232], .94 + R0() * .06); }),
-  arrow: tex((x, y) => { const v = (y + Math.abs(x - 31.5) * .9) % 32; return v < 13 ? [255, 244, 120] : [255, 110, 30]; })
+  arrow: tex((x, y) => { const v = (y + Math.abs(x - 31.5) * .9) % 32; return v < 13 ? [255, 244, 120] : [255, 110, 30]; }),
+  tile: tex((x, y) => { const e = Math.min(x % 32, y % 32), k = (x >> 5) + (y >> 5) * 2; return e < 2 ? shade([150, 112, 92], .9 + R0() * .1) : shade([226, 142, 100], .86 + (k * 7 % 4) * .06 + R0() * .06); }),
+  soil: tex((x, y) => { const p = near(peb, x, y), b = near(leaf, x, y); let c = shade([126, 98, 66], .82 + b[1] * .22 + R0() * .12); if (b[1] > .55 && b[0] < 2.6) c = shade([104, 160, 66], .85 + R0() * .25); else if (p[0] < 1.3) c = [226, 214, 190]; return c; }),
+  brick: tex((x, y) => { const r = Math.floor(y / 8), e = (x + (r & 1) * 8) % 16; return y % 8 === 0 || e === 0 ? [198, 196, 180] : shade([242, 238, 222], .88 + ((r * 5 + Math.floor((x + (r & 1) * 8) / 16) * 3) % 4) * .035 + R0() * .05); }),
+  pipe: tex((x, y) => { const e = y % 32; if (e < 4) return shade([44, 104, 110], .9 + R0() * .1); if (e > 5 && e < 9 && (x % 16 - 8) ** 2 + (e - 7) ** 2 < 4) return [190, 226, 214]; return shade([72, 158, 156], .84 + noise2(x * .3, y * .12) * .28); })
 };
 const MAT = {
   dirt: makeMat(TX.dirt, { aff: .4 }), slab: makeMat(TX.slab, { aff: .4 }), grass: makeMat(TX.grass, { aff: .4 }),
@@ -113,6 +117,8 @@ const MAT = {
   bark: makeMat(TX.bark, { aff: .3, side: 2 }), water: makeMat(TX.water, { scroll: [.05, .09], lit: 0 }), checker: makeMat(TX.checker, { side: 2 }),
   sand: makeMat(TX.sand, { aff: .4 }), track: makeMat(TX.track, { aff: .4 }), rock: makeMat(TX.rock, { aff: .4, side: 2 }), surf: makeMat(TX.surf, { aff: .3, side: 2 }), ramp: makeMat(TX.ramp, { aff: .2, side: 2 }),
   roof: makeMat(TX.roof), siding: makeMat(TX.siding), white: makeMat(TX.white), crate: makeMat(TX.crate, { vc: false }), pad: makeMat(TX.arrow, { lit: 0, scroll: [0, -1.6], fog: .5 }),
+  tile: makeMat(TX.tile, { aff: .4 }), soil: makeMat(TX.soil, { aff: .4 }), brick: makeMat(TX.brick, { aff: .3 }), pipe: makeMat(TX.pipe, { aff: .3, side: 2 }),
+  glass: makeMat(TX.white, { alpha: .15, lit: 0, side: 2 }), wet: makeMat(TX.water, { alpha: .5, lit: 0, scroll: [.12, .05] }),
   tuft: makeMat(TX.tuft, { side: 2, sway: true, lit: 0 }), white2: makeMat(TX.white, { side: 2 }),
   shadow: makeMat(TX.white, { alpha: .34, lit: 0 }), sky: makeMat(TX.white, { lit: 0, fog: 0, side: 1 }), glow: makeMat(TX.white, { lit: 0, fog: 0 })
 };

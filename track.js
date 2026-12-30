@@ -24,15 +24,16 @@ function makeTrack(D) {
     let s = bi; for (let k = 0; k < 3; k++) { const q = at(s); s += clamp(((x - q.x) * q.tx + (z - q.z) * q.tz) / STEP, -1, 1); } const q = at(s);
     return { s: ((s % N) + N) % N, lat: (x - q.x) * q.rx + (z - q.z) * q.rz, q }; };
   const kickAt = (s, lat) => { let y = 0; for (const k of kicks) { const d = ((s - k.s) % N + N) % N; if (d <= k.l) y = Math.max(y, k.h * Math.pow(d / k.l, 1.4) * clamp((k.w - Math.abs(lat - k.lat)) / .7, 0, 1)); } return y; };
+  const wetAt = (s, lat) => wets.some(w => ((s - w.s) % N + N) % N < w.n && Math.abs(lat - w.lat) < w.w);
   const height = (q, lat) => q.gap ? O.waterY - 6 : q.y + Math.max(0, Math.abs(lat) - q.hw) * .07 + kickAt(q.s, lat);
   const pt = (s, lat, up = 0) => { const q = at(s); return [q.x + q.rx * lat, q.y + Math.max(0, Math.abs(lat) - q.hw) * .07 + up, q.z + q.rz * lat]; };
 
-  const pads = D.pads.map(([u, lat]) => ({ s: iu(u), lat })), crates = [], clovers = [];
+  const pads = D.pads.map(([u, lat]) => ({ s: iu(u), lat })), wets = (D.wet || []).map(([u, lat, w, n]) => ({ s: iu(u), lat, w, n })), crates = [], clovers = [];
   for (const u of D.crates) for (const l of [-6, -3, 0, 3, 6]) crates.push({ s: iu(u), lat: l, t: 0 });
   for (const [u, l, c, dl] of D.clovers) for (let i = 0; i < c; i++) clovers.push({ s: iu(u) + i * 3, lat: l + dl * i, t: 0 });
   // a hoop to fly through, and clovers along the flight path
   const flight = (s0, lat, y0, slope, ring, n) => { const y = d => y0 + slope * d - .5 * 30 * (d / 31) ** 2; hoops.push({ s: s0 + ring[0] / STEP, lat, y: y(ring[0]) + 1.2, r: ring[1] }); for (let i = 0; i < n; i++) { const d = 5 + i * 4.5; clovers.push({ s: s0 + d / STEP, lat, t: 0, y: y(d) + 1 }); } };
-  const O = { D, P, N, STEP, W, at, project, height, pt, pads, crates, clovers, gaps, kicks, hoops, kickAt, iu, range, len, waterY: 0, nearGap: (k, a, b) => gaps.some(g => ((k - g.s + a) % N + N) % N < g.n + b) };
+  const O = { D, P, N, STEP, W, at, project, height, pt, pads, wets, crates, clovers, gaps, kicks, hoops, wetAt, kickAt, iu, range, len, waterY: 0, nearGap: (k, a, b) => gaps.some(g => ((k - g.s + a) % N + N) % N < g.n + b) };
   D.setup({ P, W, iu, range, ramp, kick }); O.waterY = D.waterY ?? P[gaps[0].s].y - 9;
   if (D.hoops) { for (const g of gaps) flight(g.s, 0, P[W(g.s - 1)].y + .5, .3, [g.n * STEP * .55, 6.6], 4); for (const k of kicks) flight(k.s + k.l, k.lat, at(k.s + k.l).y + k.h, 1.4 * k.h / (k.l * STEP), [9, 4.4], 3); }
   return O;
@@ -65,6 +66,19 @@ const LEVELS = [
       ramp(6.35, 8, 3, 9, "ramp"); ramp(8.3, 8, 3, 8, "ramp"); ramp(16.05, 10, 4.2, 11, "ramp"); // broken pier, sandbar, cliff
       ramp(10.55, 6, 1.7); ramp(10.95, 6, 1.7); // dunes
       kick(.6, -3.5, 3.2, 5, 2.4); kick(2.3, 4, 3.2, 5, 2.4); kick(9.5, -4.5, 3, 5, 2.6); kick(9.5, 4.5, 3, 5, 2.6); kick(11.95, 0, 3.4, 5, 2.2); kick(14.85, 3, 3.2, 5, 2.4);
+    } },
+  { name: "Greenhouse Glasshouse", tag: "Slippery sprinklers, a bench jump and a big pipe", theme: "greenhouse", surf: "tile", wall: "brick", ground: "soil", bank: "soil", log: [17.75, 19.1], tube: "pipe", rim: [.24, .5, .52], grid: [-462, -420, 66, 63], waterY: -3,
+    fog: 0xd8f0dc, sky: [0x3f9fd8, 0xd8f0dc, 0xf6fbdc], tuft: [.8, 1.05, .75], view: [14, 5, 7, 24], house: [-212, 208, -162, 204], // x0, x1, z0, z1
+    C: [[-40, -120, 0, 9, 3, 3], [40, -122, 0, 9, 3, 3], [112, -116, 0, 9, 3, 4], [158, -84, 0, 8.5, 8, 4], [166, -30, 0, 8.5, 10, 3], [140, 16, 1, 8.5, 8, 3], [90, 24, 3, 8, 3, 3], [50, -6, 5, 8, 3, 6], [10, -42, 7, 8, 6, 3],
+      [-40, -42, 8, 8, 3, 3], [-70, -2, 8, 8, 3, 3], [-54, 48, 8, 8, 3, 3], [-2, 76, 8, 8, 3, 3], [62, 80, 8, 8, 3, 3], [124, 86, 4, 8, 3, 8], [158, 118, 1.5, 8, 3, 10], [136, 156, .5, 8, 3, 8], [76, 162, 0, 8, 3, 3],
+      [8, 154, 0, 7.5, .8, .8], [-56, 158, 0, 7.5, .8, .8], [-118, 142, 0, 8.5, 6, 6], [-154, 96, 1, 8.5, 3, 10], [-136, 44, 2, 8, 10, 3], [-162, -8, 2, 8, 3, 8], [-170, -66, 1, 8.5, 3, 10], [-138, -108, 0, 9, 3, 8]].map(([x, z, ...q]) => [x * .9, z * .9, ...q]),
+    pads: [[1.7, -3], [6.6, 2], [11.75, 0], [17.4, 0], [19.4, 0], [25.4, -3]], crates: [2.2, 7.4, 13.0, 16.9, 21.8, 25.0],
+    wet: [[3.35, 2, 4.2, 15], [8.3, -2, 3.8, 12], [15.2, 2, 4.2, 14], [20.6, -2, 4.4, 15], [23.3, 2, 4, 14]], // sprinklers: u, lat, half width, length
+    clovers: [[.35, 4, 5, 0], [3.7, -11, 6, -.2], [6.2, -3, 4, 0], [9.4, 3, 5, -1], [14.6, 11, 5, .3], [18.1, 0, 6, 0], [21.2, 11, 5, .4], [22.2, -10, 5, .5], [24.2, 11, 5, -.4]],
+    setup({ range, ramp, kick }) {
+      range(7.9, 14.05, p => { p.surf = "plank"; p.wall = "plank"; p.pier = 1; }); range(17.5, 19.4, p => p.wall = "plank"); // potting bench, pipe
+      for (const [a, b] of [[2.9, 6.1], [14.3, 17.3], [20.1, 24.9]]) range(a, b, p => p.surf = "dirt");
+      ramp(12.3, 8, 2.8, 9, "ramp"); ramp(13.4, 8, 2.8, 8, "ramp"); ramp(22.45, 6, 1.7); ramp(22.85, 6, 1.7); kick(1.15, 4.5, 3, 5, 2.3); kick(24.6, 0, 3.4, 5, 2.4);
     } }];
 
 // ---- world mesh -------------------------------------------------------------
@@ -91,7 +105,7 @@ function buildWorld(scene, T) {
       const st = i % 2 ? [.8, .77, .7] : [.62, .52, .46]; S("white", q => ed(q) - sd * .25, q => q.y + .02, q => ed(q) + sd * .35, q => q.y + .16, () => st, () => st, () => 0, () => 1, .5);
       const br = (Math.floor(i / 4) & 1) ? 1.1 : .9, c1 = j => g(br * nz(j, 9 + sd)), c2 = j => g(br * .82 * nz(j, 12 + sd)), mid = q => (ed(q) + lim(q)) / 2;
       const gm = p.pier ? "plank" : D.ground; S(gm, ed, y(ed), mid, y(mid), c1, c1, q => ed(q) / 5, q => mid(q) / 5, .4); S(gm, mid, y(mid), lim, y(lim), c1, c2, q => mid(q) / 5, q => lim(q) / 5, .4);
-      const wall = p.wall, thick = wall === "hedge" || wall === "rock", H = wall === "hedge" || wall === "surf" ? 2.6 : wall === "picket" ? 2.2 : 2, out = q => lim(q) + sd * 2.2, far = q => lim(q) + sd * 13;
+      const wall = p.wall, thick = wall === "hedge" || wall === "rock" || wall === "brick", H = wall === "hedge" || wall === "surf" ? 2.6 : wall === "picket" ? 2.2 : 2, out = q => lim(q) + sd * 2.2, far = q => lim(q) + sd * 13;
       const top = q => shy(q, lim(q)) + H, wv = wall === "hedge" ? .3 : wall === "picket" ? .4 : .5;
       const V = (mat, l, y1, y2, c, d, flip) => { // vertical face towards the road
         const q = P[W(i + 1)], a = [v3(p, l(p), y1(p)), v3(q, l(q), y1(q)), v3(q, l(q), y2(q)), v3(p, l(p), y2(p))], ca = c(i), cb = c(i + 1), da = d(i), db = d(i + 1), u = [[i * wv, 0], [(i + 1) * wv, 0], [(i + 1) * wv, 1], [i * wv, 1]];
@@ -107,28 +121,30 @@ function buildWorld(scene, T) {
   for (const [i, f] of T.gaps.flatMap(g => [[g.s, 1], [g.s + g.n, -1]])) { if (P[W(i - 2)].pier && P[W(i + 2)].pier || P[W(i)].pier) continue; const p = P[W(i)], a = v3(p, -30, p.y - .1), c = v3(p, 30, p.y - .1), d = [c[0], T.waterY - 1, c[2]], e = [a[0], T.waterY - 1, a[2]]; const hi = g(.9), lo = g(.45), u = [[0, 1], [8, 1], [8, 0], [0, 0]]; f > 0 ? b(D.bank).quad(c, a, e, d, hi, hi, lo, lo, u[1], u[0], u[3], u[2]) : b(D.bank).quad(a, c, d, e, hi, hi, lo, lo, ...u); }
   // hollow log tunnel
   const [t0, t1] = D.log ? D.log.map(T.iu) : [-99, -99], SEG = 9;
+  const TB = D.tube || "bark", rim = D.rim || [.95, .76, .5];
   const arch = (p, k, R) => { const a = Math.PI * k / SEG, L = p.hw + .8 + R; return v3(p, -Math.cos(a) * L, p.y - .5 + Math.sin(a) * (L + .4)); };
-  for (let i = t0; i < t1; i++) for (let k = 0; k < SEG; k++) { const p = P[i], q = P[i + 1], e = Math.min(i - t0, t1 - i), d = lerp(1, .5, clamp(e / 9, 0, 1)), d2 = lerp(1, .5, clamp(Math.min(i + 1 - t0, t1 - i - 1) / 9, 0, 1)), ring = (i % 8 === 0) ? .7 : 1;
+  for (let i = t0; i < t1; i++) for (let k = 0; k < SEG; k++) { const p = P[i], q = P[i + 1], e = Math.min(i - t0, t1 - i), d = lerp(1, D.tube ? .8 : .5, clamp(e / 9, 0, 1)), d2 = lerp(1, D.tube ? .8 : .5, clamp(Math.min(i + 1 - t0, t1 - i - 1) / 9, 0, 1)), ring = (i % 8 === 0) ? .7 : 1;
     const c = g(d * ring, [1, .9, .75]), c2 = g(d2 * ring, [1, .9, .75]), u = [[k * .5, i * .12], [k * .5, i * .12 + .12], [k * .5 + .5, i * .12 + .12], [k * .5 + .5, i * .12]];
-    b("bark").quad(arch(p, k, 0), arch(q, k, 0), arch(q, k + 1, 0), arch(p, k + 1, 0), c, c2, c2, c, ...u);
-    b("bark").quad(arch(p, k + 1, 1.3), arch(q, k + 1, 1.3), arch(q, k, 1.3), arch(p, k, 1.3), g(1.05), g(1.05), g(.95), g(.95), u[3], u[2], u[1], u[0]);
-    if (i === t0) b("white").quad(arch(p, k, 1.3), arch(p, k, 0), arch(p, k + 1, 0), arch(p, k + 1, 1.3), ...Array(4).fill([.95, .76, .5]), [0, 0], [0, 0], [0, 0], [0, 0]);
-    if (i === t1 - 1) b("white").quad(arch(q, k, 0), arch(q, k, 1.3), arch(q, k + 1, 1.3), arch(q, k + 1, 0), ...Array(4).fill([.95, .76, .5]), [0, 0], [0, 0], [0, 0], [0, 0]); }
+    b(TB).quad(arch(p, k, 0), arch(q, k, 0), arch(q, k + 1, 0), arch(p, k + 1, 0), c, c2, c2, c, ...u);
+    b(TB).quad(arch(p, k + 1, 1.3), arch(q, k + 1, 1.3), arch(q, k, 1.3), arch(p, k, 1.3), g(1.05), g(1.05), g(.95), g(.95), u[3], u[2], u[1], u[0]);
+    if (i === t0) b("white").quad(arch(p, k, 1.3), arch(p, k, 0), arch(p, k + 1, 0), arch(p, k + 1, 1.3), ...Array(4).fill(rim), [0, 0], [0, 0], [0, 0], [0, 0]);
+    if (i === t1 - 1) b("white").quad(arch(q, k, 0), arch(q, k, 1.3), arch(q, k + 1, 1.3), arch(q, k + 1, 0), ...Array(4).fill(rim), [0, 0], [0, 0], [0, 0], [0, 0]); }
 
   // ---- surrounding terrain
   const dist = (x, z) => { let m = 1e9, k = 0; for (let i = 0; i < N; i += 2) { const p = P[i], d = (x - p.x) ** 2 + (z - p.z) ** 2; if (d < m) { m = d; k = i; } } return [Math.sqrt(m), P[k], k]; };
-  const beach = D.theme === "beach", GS = 14, [X0, Z0, NX, NZ] = D.grid, hgt = [], hh = (x, z) => { const [d, p, k] = dist(x, z), cor = p.hw + Math.max(p.sl, p.sr) + 6; const e = Math.max(0, X0 + 110 - x, x - (X0 + NX * GS - 110), Z0 + 110 - z, z - (Z0 + NZ * GS - 110));
+  const beach = D.theme === "beach", glass = D.theme === "greenhouse", pond = glass && pondOf(T), GS = 14, [X0, Z0, NX, NZ] = D.grid, hgt = [], hh = (x, z) => { const [d, p, k] = dist(x, z), cor = p.hw + Math.max(p.sl, p.sr) + 6; const e = Math.max(0, X0 + 110 - x, x - (X0 + NX * GS - 110), Z0 + 110 - z, z - (Z0 + NZ * GS - 110));
     if (beach) { const n = noise2(x * .02 + 9, z * .02 + 3), land = 2 + n * 9 + Math.max(0, -150 - z) * .16, sea = smooth(20, 85, z - 30 * noise2(x * .012, 4)) , base = lerp(land, -9, Math.max(sea, smooth(300, 400, Math.abs(x)) * smooth(-150, -40, z)));
       if (p.pier) return lerp(-9, base, smooth(46, 110, d)); if (T.nearGap(k, 5, 10) && d < 90) return lerp(-5, base, smooth(50, 90, d)); return lerp(p.y - 2.6, base, smooth(cor, cor + 42, d)); }
+    if (glass) { const [a, c, e, f] = D.house, out = Math.max(a - x, x - c, e - z, z - f), n = noise2(x * .02 + 5, z * .02 + 5), base = lerp(lerp(-8, -1.4 + n * .5, smooth(.7, 1.15, pond.k(x, z))), 1 + n * 13, smooth(20, 130, out)); return p.pier || p.gap ? base : lerp(p.y - 2.6, base, smooth(cor, cor + 26, d)); }
     const hill = 2 + noise2(x * .018 + 5, z * .018 + 5) * 15 + e * .28; const gk = T.nearGap(k, 6, 12) && d < 95;
     return gk ? lerp(T.waterY - 3, hill, smooth(55, 95, d)) : lerp(p.y - 2.6, hill, smooth(cor, cor + 55, d)); };
   for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) hgt.push(hh(X0 + i * GS, Z0 + j * GS));
   const hv = (i, j) => [X0 + i * GS, hgt[j * (NX + 1) + i], Z0 + j * GS], hc = (i, j) => { const n1 = noise2(i * .35, j * .35), n2 = noise2(i * .9 + 4, j * .9); return [.82 + n1 * .3, .82 + n2 * .22, .7 + n1 * .2]; };
-  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) b(beach && !(hgt[j * (NX + 1) + i] > 5.5 && Z0 + j * GS < -120) ? "sand" : "grass").quad(hv(i, j + 1), hv(i + 1, j + 1), hv(i + 1, j), hv(i, j), hc(i, j + 1), hc(i + 1, j + 1), hc(i + 1, j), hc(i, j), [i * 2, j * 2 + 2], [i * 2 + 2, j * 2 + 2], [i * 2 + 2, j * 2], [i * 2, j * 2]);
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) b(beach && !(hgt[j * (NX + 1) + i] > 5.5 && Z0 + j * GS < -120) ? "sand" : glass && X0 + i * GS > D.house[0] - 14 && X0 + i * GS < D.house[1] && Z0 + j * GS > D.house[2] - 14 && Z0 + j * GS < D.house[3] ? "soil" : "grass").quad(hv(i, j + 1), hv(i + 1, j + 1), hv(i + 1, j), hv(i, j), hc(i, j + 1), hc(i + 1, j + 1), hc(i + 1, j), hc(i, j), [i * 2, j * 2 + 2], [i * 2 + 2, j * 2 + 2], [i * 2 + 2, j * 2], [i * 2, j * 2]);
 
   // ---- scenery
   const S = b("white"), free = (x, z, m) => { const [d, p, k] = dist(x, z); return d > p.hw + Math.max(p.sl, p.sr) + m && !(T.nearGap(k, 6, 12) && d < 75); };
-  let extra = null; if (beach) extra = beachScenery({ T, D, b, S, hh, free, v3, r, g, scene }); else {
+  let extra = null; if (beach) extra = beachScenery({ T, D, b, S, hh, free, v3, r, g, scene }); else if (glass) extra = glassScenery({ T, D, b, S, hh, free, v3, r, g, scene, pond }); else {
   const tree = (x, y, z, s) => { const c = [0x4fae3c, 0x6cc444, 0x3b9a4a][Math.floor(r() * 3)], a = r() * TAU; S.cyl(.5 * s, .9 * s, 5 * s, 6, 0x9a6238, [x, y + 2 * s, z]); S.add(new THREE.IcosahedronGeometry(3.4 * s, 1), c, [x, y + 6.4 * s, z], [0, a, 0], [1, .85, 1], .45); S.add(new THREE.IcosahedronGeometry(2.4 * s, 1), c, [x + Math.cos(a) * 2 * s, y + 8.2 * s, z + Math.sin(a) * 2 * s], [0, a, 0], [1, .85, 1], .3); };
   const flower = (x, y, z, s) => { const c = [0xffd21f, 0xff6a8a, 0xff8a1f, 0xffffff, 0xb46cff][Math.floor(r() * 5)], a = r() * TAU, h = 7 * s; S.cyl(.18 * s, .24 * s, h, 5, 0x4ea53a, [x, y + h / 2, z]); S.ball(.7 * s, 0x4ea53a, [x + Math.cos(a) * .8 * s, y + h * .4, z + Math.sin(a) * .8 * s], [1.2, .25, .7], [5, 4]);
     for (let i = 0; i < 8; i++) { const t = i / 8 * TAU; const lx = Math.cos(t) * 1.5 * s, ly = Math.sin(t) * 1.5 * s; S.ball(.75 * s, c, [x + Math.cos(a) * lx, y + h + ly, z - Math.sin(a) * lx], [.9, .9, .9], [5, 4]); }
@@ -163,7 +179,7 @@ function buildWorld(scene, T) {
 
   // windmill sails
   const sails = new GB(); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; sails.box(2.6, 11, .3, 0xffffff, [Math.sin(a) * -6.5, Math.cos(a) * 6.5, 0], [0, 0, a]); sails.box(.4, 13, .5, 0x9a6238, [Math.sin(a) * -6, Math.cos(a) * 6, 0], [0, 0, a]); } sails.ball(.9, 0xd2453a, [0, 0, 0]);
-  const sailM = sails.mesh(); sailM.position.copy(windmillPos); if (!beach) scene.add(sailM);
+  const sailM = sails.mesh(); sailM.position.copy(windmillPos); if (D.theme === "garden") scene.add(sailM);
 
   // sky
   const sg = new THREE.SphereGeometry(900, 24, 14), sc = [], [c1, c2, c3] = D.sky.map(h => new THREE.Color(h)), c = new THREE.Color();
@@ -189,7 +205,7 @@ function buildWorld(scene, T) {
   const boxes = T.crates.map(c => { const m = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.7, 1.7), MAT.crate); c.p = T.pt(c.s, c.lat, 1.35); m.position.set(...c.p); scene.add(m); c.m = m; return m; });
   const cg = new GB(); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .78; cg.ball(.34, 0x52e052, [Math.cos(a) * .38, Math.sin(a) * .38, 0], [1, 1, .45], [6, 5]); } cg.box(.12, .6, .12, 0x2f9a3a, [.1, -.6, 0], [0, 0, .3]); const cgeo = cg.geo();
   T.clovers.forEach(c => { const m = new THREE.Mesh(cgeo, MAT.white); c.p = T.pt(c.s, c.lat, 1.0); if (c.y) c.p[1] = c.y; m.position.set(...c.p); scene.add(m); c.m = m; });
-  return { Grass, sky, anim(t, dt) { extra?.(t); sailM.rotation.z = -t * .5; clouds.rotation.y = t * .004; T.crates.forEach((c, i) => { c.t = Math.max(0, c.t - dt); c.m.visible = !c.t; c.m.rotation.set(.12, t * 1.4 + i, 0); c.m.position.y = c.p[1] + Math.sin(t * 2.4 + i) * .15; }); T.clovers.forEach((c, i) => { c.t = Math.max(0, c.t - dt); c.m.visible = !c.t; c.m.rotation.y = t * 3 + i * .5; }); } };
+  return { Grass, sky, tuft: tufts.geometry, anim(t, dt) { extra?.(t); sailM.rotation.z = -t * .5; clouds.rotation.y = t * .004; T.crates.forEach((c, i) => { c.t = Math.max(0, c.t - dt); c.m.visible = !c.t; c.m.rotation.set(.12, t * 1.4 + i, 0); c.m.position.y = c.p[1] + Math.sin(t * 2.4 + i) * .15; }); T.clovers.forEach((c, i) => { c.t = Math.max(0, c.t - dt); c.m.visible = !c.t; c.m.rotation.y = t * 3 + i * .5; }); } };
 }
 const windmillPos = new THREE.Vector3();
 
@@ -220,4 +236,55 @@ function beachScenery({ T, D, b, S, hh, free, v3, r, g, scene }) {
   const wheel = F.mesh(), hub = y + R + 7; wheel.position.set(x, hub, z); scene.add(wheel); for (const w of [-3, 3]) for (const q of [-1, 1]) S.cyl(.5, .7, R + 9, 6, 0x4a5abe, [x + q * 6, y + (R + 7) / 2, z + w], [0, 0, q * .42]);
   const cars = Array.from({ length: 12 }, (_, i) => { const G = new GB(); G.box(3.2, 2, 3, HOT[i % 5], [0, -2.4, 0]); G.cone(2.4, 1.4, 4, 0xffffff, [0, 0, 0], [0, Math.PI / 4, 0]); G.cyl(.1, .1, 2, 4, 0xffffff, [1.3, -1, 0]); G.cyl(.1, .1, 2, 4, 0xffffff, [-1.3, -1, 0]); const m = G.mesh(); scene.add(m); return m; });
   return t => { wheel.rotation.z = t * .16; cars.forEach((m, i) => { const a = t * .16 + i / 12 * TAU; m.position.set(x + Math.cos(a) * R, hub + Math.sin(a) * R, z); }); };
+}
+
+// the lily pond lies under both bench jumps; k is 0 in the middle and 1 at the shore
+function pondOf(T) { const a = T.gaps[0], c = T.gaps[1], q = T.at((a.s + c.s + c.n) / 2), A = 52, B = 34; return { x: q.x, z: q.z, A, B, k: (x, z) => { const dx = x - q.x, dz = z - q.z, u = dx * q.tx + dz * q.tz, v = dx * q.rx + dz * q.rz; return Math.hypot(u / A, v / B); }, at: (u, v) => [q.x + q.tx * u + q.rx * v, q.z + q.tz * u + q.rz * v] }; }
+function glassScenery({ T, D, b, S, hh, free, v3, r, g, scene, pond }) {
+  const { P, N } = T, [X0, X1, Z0, Z1] = D.house, inside = (x, z, m) => x > X0 + m && x < X1 - m && z > Z0 + m && z < Z1 - m, W4 = [1, 1, 1], O4 = [[0, 0], [0, 0], [0, 0], [0, 0]];
+  const pick = a => a[Math.floor(r() * a.length)], POT = [0xd2693c, 0xe27d4c, 0x4a9fb8, 0xf2e6c4], HOT = [0xff5d7e, 0xffce28, 0xff8a1f, 0xb46cff, 0xffffff];
+  { // the glasshouse: white ribs, brick footing, panes
+    const EV = 44, RG = 92, zm = (Z0 + Z1) / 2, nx = 12, sx = (X1 - X0) / nx, IR = 0xf4f8f2, G = b("glass"), zr = [Z0, (Z0 + zm) / 2, zm, (zm + Z1) / 2, Z1], yr = [EV, (EV + RG) / 2 + 4, RG, (EV + RG) / 2 + 4, EV];
+    const beam = (a, c, w) => { const A = new THREE.Vector3(...a), C = new THREE.Vector3(...c), d = C.clone().sub(A), L = d.length(), e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())), m = A.add(C).multiplyScalar(.5); S.box(w, L, w, IR, [m.x, m.y, m.z], [e.x, e.y, e.z]); };
+    for (let i = 0; i <= nx; i++) { const x = X0 + i * sx, w = i % nx ? 1.5 : 2.4; for (const z of [Z0, Z1]) beam([x, -4, z], [x, EV, z], w); for (let k = 0; k < 4; k++) beam([x, yr[k], zr[k]], [x, yr[k + 1], zr[k + 1]], w); if (i % 3 === 0) beam([x, EV, Z0], [x, EV, Z1], .9); }
+    for (let k = 0; k < 5; k++) for (let i = 0; i < nx; i++) beam([X0 + i * sx, yr[k], zr[k]], [X0 + (i + 1) * sx, yr[k], zr[k]], k === 2 ? 2.2 : 1.3);
+    for (let i = 0; i < nx; i++) { const a = X0 + i * sx, c = a + sx, t = i & 1 ? [.8, 1, .95] : [1, 1, 1]; for (const z of [Z0, Z1]) { G.quad([a, 5, z], [c, 5, z], [c, EV, z], [a, EV, z], t, t, t, t, ...O4); beam([a, 24, z], [c, 24, z], .8); } for (let k = 0; k < 4; k++) G.quad([a, yr[k], zr[k]], [c, yr[k], zr[k]], [c, yr[k + 1], zr[k + 1]], [a, yr[k + 1], zr[k + 1]], t, t, t, t, ...O4); }
+    const nz = 12, sz = (Z1 - Z0) / nz, roofY = z => { let k = 0; while (k < 3 && z > zr[k + 1]) k++; return lerp(yr[k], yr[k + 1], (z - zr[k]) / (zr[k + 1] - zr[k])); };
+    for (const x of [X0, X1]) for (let i = 0; i < nz; i++) { const a = Z0 + i * sz, c = a + sz; beam([x, -4, a], [x, roofY(a), a], 1.4); beam([x, 24, a], [x, 24, c], .8); beam([x, EV, a], [x, EV, c], 1.2); G.quad([x, 5, a], [x, 5, c], [x, roofY(c), c], [x, roofY(a), a], W4, W4, W4, W4, ...O4); }
+    const BR = b("brick"), foot = (a, c) => { const L = Math.hypot(c[0] - a[0], c[1] - a[1]), n = Math.round(L / 20); for (let i = 0; i < n; i++) { const p = [lerp(a[0], c[0], i / n), lerp(a[1], c[1], i / n)], q = [lerp(a[0], c[0], (i + 1) / n), lerp(a[1], c[1], (i + 1) / n)], u = [[0, 0], [2.5, 0], [2.5, 1.1], [0, 1.1]]; for (const [m, o] of [[p, q], [q, p]]) BR.quad([m[0], -4, m[1]], [o[0], -4, o[1]], [o[0], 5, o[1]], [m[0], 5, m[1]], W4, W4, W4, W4, ...u); } };
+    foot([X0, Z0], [X1, Z0]); foot([X1, Z0], [X1, Z1]); foot([X1, Z1], [X0, Z1]); foot([X0, Z1], [X0, Z0]);
+    // hanging baskets
+    for (let i = 1; i < nx; i++) for (const [k, z] of [[1, zr[1]], [2, zm], [3, zr[3]]]) { if (r() < .35) continue; const x = X0 + i * sx, y = 27 + r() * 9; S.cyl(.14, .14, yr[k] - y, 4, 0xd8dbe2, [x, (yr[k] + y) / 2, z]); S.ball(4, 0x9a6238, [x, y, z], [1, .7, 1]); S.ball(4.4, 0x52a83e, [x, y + 1.5, z], [1, .6, 1]); for (let j = 0; j < 9; j++) { const a = j / 9 * TAU, l = 2 + r() * 5; S.cone(.8, l * 1.6, 4, 0x6cc444, [x + Math.cos(a) * 3.9, y - l * .5, z + Math.sin(a) * 3.9], [Math.PI, 0, 0]); S.ball(.95, HOT[(i + j) % 5], [x + Math.cos(a) * 3.8, y + 2 + r(), z + Math.sin(a) * 3.8], [1, 1, 1], [5, 4]); } }
+  }
+  // the pond
+  for (let j = -4; j < 4; j++) for (let i = -5; i < 5; i++) { const Q = 13, x = pond.x + i * Q, z = pond.z + j * Q, k = [i, j].map(v => v * 1.6), c = [.8, 1.02, .9]; b("water").quad([x, T.waterY, z + Q], [x + Q, T.waterY, z + Q], [x + Q, T.waterY, z], [x, T.waterY, z], c, c, c, c, [k[0], k[1] + 1.6], [k[0] + 1.6, k[1] + 1.6], [k[0] + 1.6, k[1]], [k[0], k[1]]); }
+  for (let i = 0; i < 26; i++) { const a = i * 2.4, d = .25 + r() * .62, [x, z] = pond.at(Math.cos(a) * d * pond.A, Math.sin(a) * d * pond.B), s = 2 + r() * 2.6; S.add(new THREE.CylinderGeometry(s, s * .92, .35, 11, 1, false, r() * TAU, TAU * .9), i & 1 ? 0x4fae3c : 0x3b9a4a, [x, T.waterY + .2, z]); if (i % 3 === 0) for (let k = 0; k < 7; k++) { const q = k / 7 * TAU; S.cone(.5, 1.9, 4, i % 2 ? 0xffa8c8 : 0xffffff, [x + Math.cos(q) * .7, T.waterY + 1.1, z + Math.sin(q) * .7], [Math.sin(q) * .5, 0, -Math.cos(q) * .5]); } }
+  // plants
+  const pot = (x, y, z, s) => { const c = pick(POT); S.cyl(2.2 * s, 1.5 * s, 3.4 * s, 9, c, [x, y + 1.7 * s, z]); S.cyl(2.5 * s, 2.5 * s, .8 * s, 9, c, [x, y + 3.4 * s, z], 0, [1, 1, 1]); S.cyl(2.1 * s, 2.1 * s, .2, 9, 0x5a4028, [x, y + 3.85 * s, z]); return y + 3.8 * s; };
+  const blade = (x, y, z, a, L, w, up, col, drop) => { const c = Math.cos(a), d = Math.sin(a), at = (l, h, k) => [x + c * l - d * k, y + h, z + d * l + c * k], tip = col.map(v => v * 1.25); let A = [at(0, 0, .12 * w), at(0, 0, -.12 * w)]; for (const [l, h, k] of [[.35, .75, .8], [.7, 1, 1], [1, 1 - drop, .08]]) { const B = [at(l * L, h * up, k * w), at(l * L, h * up, -k * w)]; b("white2").quad(A[0], A[1], B[1], B[0], col, col, tip, tip, ...O4); A = B; } };
+  const G1 = [[.2, .56, .24], [.32, .7, .26], [.16, .48, .3]];
+  const banana = (x, y, z, s) => { y = pot(x, y, z, s); S.cyl(.5 * s, .8 * s, 6 * s, 6, 0x8ab04a, [x, y + 3 * s, z]); const a = r() * TAU; for (let i = 0; i < 8; i++) blade(x, y + 5.6 * s, z, a + i / 8 * TAU, (6 + r() * 2) * s, 1.3 * s, (2.6 + (i & 1) * 2.6) * s, G1[i % 3], .9); };
+  const fern = (x, y, z, s) => { const a = r() * TAU, c = pick(G1); for (let i = 0; i < 9; i++) blade(x, y, z, a + i / 9 * TAU, (3.4 + r()) * s, .55 * s, (2 + (i % 3) * .9) * s, c, .8); };
+  const cactus = (x, y, z, s) => { y = pot(x, y, z, s); const c = 0x3f9a58; S.cyl(1.1 * s, 1.2 * s, 6 * s, 8, c, [x, y + 3 * s, z]); S.ball(1.1 * s, c, [x, y + 6 * s, z]); const a = r() * TAU; for (const [q, h] of [[1, 2.6], [-1, 3.8]]) { const dx = Math.cos(a) * q, dz = Math.sin(a) * q; S.ball(.75 * s, c, [x + dx * 1.7 * s, y + h * s, z + dz * 1.7 * s], [1.3, .9, 1.3]); S.cyl(.65 * s, .65 * s, 2.2 * s, 7, c, [x + dx * 2.3 * s, y + (h + 1.2) * s, z + dz * 2.3 * s]); S.ball(.65 * s, c, [x + dx * 2.3 * s, y + (h + 2.3) * s, z + dz * 2.3 * s]); } S.ball(.6 * s, 0xff6fa8, [x, y + 7.2 * s, z], [1.3, .8, 1.3], [6, 4]); };
+  const tomato = (x, y, z, s) => { const a = r() * TAU; for (let i = 0; i < 3; i++) { const q = a + i / 3 * TAU; S.cyl(.16 * s, .16 * s, 13 * s, 4, 0xd8b070, [x + Math.cos(q) * 1.1 * s, y + 6.4 * s, z + Math.sin(q) * 1.1 * s], [-Math.sin(q) * .16, 0, Math.cos(q) * .16]); } for (let i = 0; i < 6; i++) { const q = a + i * 2.2, h = (1.6 + i * 1.7) * s, w = (2.1 - i * .2) * s; S.add(new THREE.IcosahedronGeometry(w, 0), i & 1 ? 0x4fae3c : 0x3b9a4a, [x + Math.cos(q) * .5 * s, y + h, z + Math.sin(q) * .5 * s], [0, q, 0], [1, .8, 1]); S.ball(.72 * s, i % 3 === 2 ? 0xffb02a : 0xee3a2c, [x + Math.cos(q) * w, y + h - .5 * s, z + Math.sin(q) * w], [1, .9, 1], [7, 5]); } };
+  const bloom = (x, y, z, s) => { const c = pick(HOT), a = r() * TAU, h = 7 * s; S.cyl(.2 * s, .28 * s, h, 5, 0x4ea53a, [x, y + h / 2, z]); for (let i = 0; i < 4; i++) blade(x, y, z, a + i * 1.6, 3 * s, .7 * s, 2.4 * s, G1[1], .6); for (let i = 0; i < 6; i++) { const t = i / 6 * TAU, lx = Math.cos(t) * 1.6 * s; S.ball(.95 * s, c, [x + Math.cos(a) * lx, y + h + Math.sin(t) * 1.6 * s, z - Math.sin(a) * lx], [.9, .9, .9], [5, 4]); } S.ball(s, 0xffd21f, [x, y + h, z], [1, 1, 1], [7, 5]); };
+  const any = [banana, cactus, tomato, bloom, fern, banana, tomato, fern];
+  for (let i = 0; i < 560; i++) { const x = lerp(X0, X1, r()), z = lerp(Z0, Z1, r()), k = pick(any), s = .8 + r() * .7; if (inside(x, z, 10) && free(x, z, k === fern ? 6 : 11) && pond.k(x, z) > 1.12) k(x, hh(x, z) - .2, z, s); }
+  for (let i = 0; i < 46; i++) { const a = r() * TAU, d = 1 + r() * .16, [x, z] = pond.at(Math.cos(a) * d * pond.A, Math.sin(a) * d * pond.B); if (free(x, z, 3) || i % 2) { if (T.P.every((p, j) => j % 2 || (p.x - x) ** 2 + (p.z - z) ** 2 > 260)) fern(x, hh(x, z) - .1, z, 1 + r() * .6); } }
+  for (let i = 0; i < N; i += 5) for (const sd of [-1, 1]) { const p = P[i], u = p.u; if (p.gap || p.pier || r() < .15 || (u > 17.5 && u < 19.4)) continue; const l = sd * (p.hw + (sd < 0 ? p.sl : p.sr) + 5 + r() * 4), [x, , z] = v3(p, l, 0); if (inside(x, z, 6) && free(x, z, 4) && pond.k(x, z) > 1.1) pick([bloom, cactus, fern, tomato, bloom])(x, p.y - 1.3, z, .65 + r() * .4); }
+  for (let i = 0; i < 150; i++) { const x = X0 - 230 + r() * 880, z = Z0 - 230 + r() * 820, s = 1 + r() * 1.2; if (inside(x, z, -22) || x < -455 || x > 455 || z < -412 || z > 455) continue; const y = hh(x, z) - .5; S.cyl(.5 * s, .9 * s, 5 * s, 6, 0x9a6238, [x, y + 2 * s, z]); S.add(new THREE.IcosahedronGeometry(3.6 * s, 1), pick([0x4fae3c, 0x6cc444, 0x3b9a4a]), [x, y + 6.6 * s, z], 0, [1, .9, 1], .45); }
+  // clay pots and seed trays along the bench rails
+  for (let i = T.iu(8.05); i < T.iu(14); i += 7) for (const sd of [-1, 1]) { const p = P[i]; if (p.gap || P[T.W(i + 2)].gap || P[T.W(i - 2)].gap) continue; const l = sd * (p.hw + (sd < 0 ? p.sl : p.sr) + 2.2), [x, , z] = v3(p, l, 0), y = p.y + .4; S.box(4.4, .5, 4.4, 0xb07a48, [x, y - .3, z], [0, Math.atan2(p.tx, p.tz), 0]); if ((i + sd) % 3) { S.cyl(1.5, 1, 2.3, 8, pick(POT), [x, y + 1.1, z]); fern(x, y + 2, z, .55); } else for (const [q, w] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { S.cyl(.1, .1, 1.2, 4, 0x4ea53a, [x + q, y + .6, z + w]); S.ball(.6, 0x8cd050, [x + q, y + 1.3, z + w], [1.2, .5, .8], [5, 4]); } }
+  let stream; { // a giant watering can fills the pond
+    const [x, z] = pond.at(4, -pond.B - 11), y = hh(x, z), [tx, tz] = pond.at(4, -10), a = Math.atan2(tx - x, tz - z), c = 0x3f8fd0, f = (w, u) => [x + Math.sin(a) * w, y + u, z + Math.cos(a) * w];
+    S.box(15, 4, 15, 0xb07a48, f(0, 1.5), [0, a, 0]); S.cyl(6.4, 7, 12, 12, c, f(0, 9.5)); S.cyl(6.8, 6.8, 1, 12, 0xffd21f, f(0, 15.6)); S.cyl(5.8, 5.8, .3, 12, 0x2a5f8a, f(0, 16.1)); const sp = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(Math.sin(a) * .8, .75, Math.cos(a) * .8).normalize()));
+    S.cyl(1.1, 1.9, 15, 8, c, f(11, 12), [sp.x, sp.y, sp.z]); S.cyl(2.8, 1.2, 2.4, 9, 0xffd21f, f(16.6, 17.4), [sp.x, sp.y, sp.z]); S.add(new THREE.TorusGeometry(6, .8, 6, 14), c, f(-4, 13), [0, a + Math.PI / 2, 0]);
+    const st = new GB(); for (let k = -1; k < 2; k++) for (let i = 0; i < 9; i++) { const t = i / 9; st.ball(.55, i & 1 ? 0xd6f6fa : 0x7fd0e8, [k * (1 + t), -t * t * 21 + 1, t * 6], [.7, 1.5, .7], [5, 4]); } stream = st.mesh(); stream.position.set(...f(17.6, 17.6)); stream.rotation.y = a; scene.add(stream); }
+  // fans at both gable ends
+  const fans = [X0 + 2, X1 - 2].map(x => { const F = new GB(); for (let i = 0; i < 6; i++) F.box(3.4, 11, .4, 0xd8dbe2, [Math.sin(i / 6 * TAU) * 6, Math.cos(i / 6 * TAU) * 6, 0], [0, .35, -i / 6 * TAU]); F.ball(1.8, 0xee483a, [0, 0, 0]); const m = F.mesh(); m.position.set(x, 58, (Z0 + Z1) / 2); m.rotation.y = Math.PI / 2; scene.add(m); S.add(new THREE.TorusGeometry(13, 1, 6, 20), 0x4a9fb8, [x, 58, (Z0 + Z1) / 2], [0, Math.PI / 2, 0]); return m; });
+  // sprinklers and the puddles they leave
+  const drops = new GB(); for (let k = 0; k < 4; k++) for (let i = 1; i < 8; i++) { const a = k / 4 * TAU - i * .1, d = i * 1.35; drops.ball(.2 + i * .02, i & 1 ? 0xffffff : 0x8fdcf0, [Math.cos(a) * d, 1.5 + i * .55 - i * i * .1, Math.sin(a) * d], [1, 1, 1], [4, 3]); } const dg = drops.geo();
+  const jets = T.wets.map(w => { for (let i = 0; i < w.n; i++) { const e = j => w.w * Math.pow(Math.sin(clamp((j + .35) / (w.n + .7), 0, 1) * Math.PI), .45) * (.93 + noise2(j * .8, w.s) * .14), Y = (j, l) => T.pt(w.s + j, w.lat + l, .06), a = e(i), c = e(i + 1), k = .4; b("wet").quad(Y(i, -a), Y(i, a), Y(i + 1, c), Y(i + 1, -c), ...Array(4).fill([.55, .85, 1.05]), [-a / 6, i * k], [a / 6, i * k], [c / 6, i * k + k], [-c / 6, i * k + k]); }
+    const q = T.at(w.s + w.n / 2), l = Math.sign(w.lat) * (q.hw + 1.1), p = T.pt(w.s + w.n / 2, l); S.cyl(.18, .3, 1.7, 6, 0x33343e, [p[0], p[1] + .8, p[2]]); S.cyl(.5, .5, .4, 7, 0xffd21f, [p[0], p[1] + 1.6, p[2]]); const m = new THREE.Mesh(dg, MAT.white); m.position.set(...p); scene.add(m); return m; });
+  return t => { jets.forEach((m, i) => m.rotation.y = t * 2.6 + i); fans.forEach(m => m.rotation.z = t * 1.1); stream.scale.y = 1 + Math.sin(t * 13) * .03; };
 }
