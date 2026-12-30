@@ -3,7 +3,7 @@
 //  - P2PLink: direct WebRTC links between players, used when the game is hosted anywhere but claude.ai
 // Raise VERSION, and the ?v= numbers in index.html, with every update you publish. Phones then drop their old copies, and players on
 // different versions are told so instead of failing to find each other.
-const VERSION = 25;
+const VERSION = 26;
 (async () => { // is there a newer version than the copy this browser had saved?
   try { if (!/^http/.test(location.protocol)) return; const t = await (await fetch("net.js?now=" + Date.now(), { cache: "no-store" })).text(), v = +(/const VERSION = (\d+)/.exec(t) || [])[1]; if (v > VERSION && sessionStorage.getItem("mowdown-up") !== String(v)) { sessionStorage.setItem("mowdown-up", v); location.replace(location.pathname + "?v=" + v + location.hash); } } catch {}
 })();

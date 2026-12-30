@@ -506,7 +506,7 @@ const bg = (() => { const c = document.createElement("canvas"); c.width = 260; c
 const time = s => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, "0")}`, setT = (h, k, v, html) => { if (h.c[k] !== v) { h.c[k] = v; html ? h[k].innerHTML = v : h[k].textContent = v; } };
 const pv = new THREE.Vector3();
 function place(h, el, k, cam, up) { pv.set(k.x, k.y + up, k.z).project(cam); const on = pv.z < 1 && Math.abs(pv.x) < 1.1; el.hidden = !on; if (on) el.style.transform = `translate(${((pv.x + 1) / 2 * h.el.clientWidth).toFixed(1)}px,${((1 - pv.y) / 2 * h.el.clientHeight).toFixed(1)}px) translate(-50%,-100%)`; }
-const TAG_R = 32; // metres within which a name shows
+const TAG_R = 48; // metres within which a name shows
 let hudN = 0;
 function hud(now) {
   hudN++; huds.forEach((h, i) => { const k = h.k; h.meter.firstChild.style.width = (k.drift ? clamp(k.meter, 0, 1) * 100 : 0) + "%"; h.meter.firstChild.className = k.meter > .5 ? "hot" : "";
