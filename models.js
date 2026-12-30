@@ -69,7 +69,7 @@ const HIVE = (() => { const g = new GB(); [[.42, -.62], [.68, -.3], [.78, .06], 
 // a loose ball of bees; two of these spin against each other to make a swarm
 const BEES = (() => { const g = new GB(); for (let i = 0; i < 8; i++) { const a = i * 2.4, y = (i / 7 - .5) * 1.7, r = 1.7 - Math.abs(y) * .5, x = Math.cos(a) * r, z = Math.sin(a) * r; g.ball(.21, 0xffce28, [x, y, z], [1, .9, 1.35], [6, 5]); g.ball(.215, 0x1c1a22, [x, y, z - .06], [1.02, .93, .5], [6, 4]); for (const q of [-1, 1]) g.ball(.15, 0xffffff, [x + q * .17, y + .2, z], [1.1, .25, .7], [5, 3]); } return g.geo(); })();
 function makeSwarm() { const G = new THREE.Group(), a = new THREE.Mesh(BEES, MAT.white), c = new THREE.Mesh(BEES, MAT.white); c.scale.set(.7, .8, .7); G.add(a, c); G.spin = t => { a.rotation.y = t * 5; c.rotation.y = -t * 7; a.position.y = Math.sin(t * 9) * .15; c.position.y = Math.cos(t * 11) * .2; }; return G; }
-const BIG = 1.35; // a monster mower is this much larger again
+const BIG = .7625; // a monster mower is this much larger again
 // the Mole Express: a miner mole riding a wave of soil, facing +z
 const MOLE = (() => { const g = new GB(), F = 0x5a4652, P = 0xff9db0; for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; g.ball(.62, i & 1 ? 0x8a5a34 : 0x6e4626, [Math.cos(a) * 1.15, .16, Math.sin(a) * 1.15], [1, .8, 1], [6, 4]); }
   g.ball(.95, F, [0, .85, 0], [1, 1.25, 1], [10, 8]); g.ball(.66, 0x8a7480, [0, .75, .42], [.85, 1.05, .8], [8, 6]); g.cone(.34, .8, 8, 0x8a7480, [0, 1.3, .98], [Math.PI / 2, 0, 0]); g.ball(.2, 0xff6f8a, [0, 1.3, 1.4], [1.1, 1, 1], [7, 5]);

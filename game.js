@@ -37,7 +37,7 @@ const statOf = k => TYPES[CHARS[k.ch].type];
 function clearRace() { for (const k of G.karts) scene.remove(k.m.G, k.m.sh); for (const r of G.rockets) scene.remove(r.m); for (const r of G.rakes) scene.remove(r.m); for (const p of G.patches) dropPatch(p); for (const h of G.hives) scene.remove(h.m, h.sw); for (const m of G.moles) scene.remove(m.m); G.moles = []; G.rex = null; if (world?.rex) world.rex.visible = false; for (const f of G.fx) scene.remove(f.m); G.patches = []; G.hives = []; G.karts = []; G.rockets = []; G.rakes = []; G.fx = []; }
 function startRace(hs, attract) {
   clearRace(); setLevel(clamp(hs.m | 0, 0, LEVELS.length - 1)); Grass.reset(); T.crates.forEach(c => c.t = 0); T.clovers.forEach(c => c.t = 0);
-  G.attract = !!attract; G.raceId = hs.id; G.t = hs.t; G.laps = hs.lp; G.diff = hs.d; G.on = true; G.paused = false; G.cd = 9; G.doneT = 0; G.karts = hs.sl.map((s, i) => { const k = mkKart(i, s); if (s[0] === me() && s[4] != null) dropIn(k, s[4]); return k; }); refreshLocals();
+  G.attract = !!attract; G.raceId = hs.id; G.t = hs.t; G.laps = hs.lp; G.diff = hs.d; G.on = true; G.paused = false; G.cd = 9; G.doneT = 0; G.watch = null; $("res").classList.remove("left"); G.karts = hs.sl.map((s, i) => { const k = mkKart(i, s); if (s[0] === me() && s[4] != null) dropIn(k, s[4]); return k; }); refreshLocals();
   document.body.classList.toggle("racing", !attract); $("menu").hidden = !attract; $("huds").hidden = !!attract; $("res").hidden = true; $("feed").replaceChildren();
   $("touch").hidden = !(!attract && matchMedia("(pointer:coarse)").matches); document.body.classList.toggle("touch", !$("touch").hidden);
 }
@@ -102,7 +102,7 @@ const q0 = (g, k) => k.q.gap ? -1e3 : g;
 
 // ---- events: shared, small, applied once by everyone
 function emit(type, ...a) { S.ev.push([S.evn++, type, ...a]); S.evT.push(performance.now()); onEvent(type, a); }
-const camNear = (x, z) => G.locals.some(k => (k.x - x) ** 2 + (k.z - z) ** 2 < 3600);
+const camNear = (x, z) => (G.watch ? [G.watch] : G.locals).some(k => (k.x - x) ** 2 + (k.z - z) ** 2 < 3600);
 function onEvent(type, a) {
   const K = G.karts;
   if (type === "rake") { const [id, x, y, z, s, lat, yaw, ju, ow] = a; if (![x, y, z, s, lat, yaw].every(Number.isFinite)) return; const m = new THREE.Mesh(RAKE, MAT.white); m.position.set(x, y, z); m.rotation.y = yaw; if (ju) m.scale.setScalar(1.35); scene.add(m); G.rakes.push({ id, x, y, z, s, lat, ju, ow, m, age: 0 }); if (camNear(x, z)) Snd.tick(); }
@@ -237,7 +237,8 @@ const ODDS = [ // [item, first, last]
   [8, 6, 5],    // leaf blower
   [9, 7, 5]];   // hedge cloak
 const MOLE_ODDS = { 7: 8, 8: 13 }; // mole express: second-to-last and last only, and one at a time
-function rollItem(k) { const p = (k.rank - 1) / 7, w = ODDS.map(([it, a, b]) => [it, lerp(a, b, p)]); if (MOLE_ODDS[k.rank] && !G.moles.length) w.push([10, MOLE_ODDS[k.rank]]); let r = Math.random() * w.reduce((s, e) => s + e[1], 0); for (const [it, v] of w) if ((r -= v) < 0) return it; return 1; }
+const RANK_ODDS = { 1: { 2: .5, 9: .5 }, 2: { 4: 3 } }; // by place: the leader hides behind a shield or cloak half as often, second place gets three times the gnome rockets
+function rollItem(k) { const p = (k.rank - 1) / 7, w = ODDS.map(([it, a, b]) => [it, lerp(a, b, p) * (RANK_ODDS[k.rank]?.[it] ?? 1)]); if (MOLE_ODDS[k.rank] && !G.moles.length) w.push([10, MOLE_ODDS[k.rank]]); let r = Math.random() * w.reduce((s, e) => s + e[1], 0); for (const [it, v] of w) if ((r -= v) < 0) return it; return 1; }
 
 // ---- driving
 function physics(k, I, dt) {
@@ -271,7 +272,7 @@ function physics(k, I, dt) {
 
   // speed
   const off = Math.abs(k.lat - (k.q.c0 || 0)) > k.q.hw, tall = k.ground && (off && Grass.tall(k.s + 1, k.lat) || !(k.cloak > 0) && fertTall(k.s + 1, k.lat) || T.sandAt(k.s, k.lat)), bo = k.boost > 0;
-  const stat = statOf(k); let top = (30 * stat.top + k.clov * .15) * (k.aiK || 1) + (bo ? 12 : 0) + (k.big > 0 ? 5 : 0); if (tall && !(k.big > 0)) { k.slow = .12; } k.slow = Math.max(0, (k.slow || 0) - dt); if (k.slow) top *= bo ? .84 : .52; else if (off) top *= .95; if (k.drift) top *= .97; if (k.bees > 0) top *= .74; k.wet = k.ground && T.wetAt(k.s, k.lat) ? .25 : Math.max(0, (k.wet || 0) - dt);
+  const stat = statOf(k); let top = (30 * stat.top + k.clov * .15) * (k.aiK || 1) + (bo ? 12 : 0) + (k.big > 0 ? 8 : 0); if (tall && !(k.big > 0)) { k.slow = .12; } k.slow = Math.max(0, (k.slow || 0) - dt); if (k.slow) top *= bo ? .84 : .52; else if (off) top *= .95; if (k.drift) top *= .97; if (k.bees > 0) top *= .74; k.wet = k.ground && T.wetAt(k.s, k.lat) ? .25 : Math.max(0, (k.wet || 0) - dt);
   k.boost = Math.max(0, k.boost - dt); k.bPop = Math.max(0, (k.bPop || 0) - dt);
   if (k.st) k.sp *= Math.exp(-(k.st === 1 ? 2.2 : 1.2) * dt);
   else if (I.brake && ctl) k.sp = k.sp > 0 ? k.sp - 42 * dt : Math.max(-9, k.sp - 14 * dt);
@@ -289,11 +290,11 @@ function physics(k, I, dt) {
   if (c) { if (pr.q.d > c.n - .7 || pr.q.d > c.g1 && k.y < c.ye + .6) { pr = T.project(k.x, k.z, c.s1); k.ground = false; } else if (pr.q.d > c.g1 - 5 && !pr.q.gap && k.sp > 3 && !k.st) k.sp = Math.max(k.sp, 23); } // back over the fence
   else if (k.jump && !k.ground && !k.st && k.owner && (k.jumpB || k.boost > 0) && pr.lat * k.jump.side > pr.q.hw + (k.jump.side < 0 ? pr.q.sl : pr.q.sr) - 1.4 && Math.abs(gapS(pr.s, k.jump.s0)) < 15 && k.y > T.height(pr.q, k.jump.side * pr.q.hw) + 2.7) { // cleared the fence with a boost: into the shortcut
     const j = k.jump; k.jump = null; pr = T.project(k.x, k.z, j.s0, CUT); k.vy = Math.max(k.vy, 6.5); k.sp = Math.max(k.sp, 36); if (loc) { pop(k, "Secret shortcut!", 1.4, "#ffd21f"); Snd.secret(); } }
-  const c0 = pr.q.c0 || 0, lim = pr.q.hw + (pr.lat < c0 ? pr.q.sl : pr.q.sr) - (k.big > 0 ? 1.7 : 1);
+  const c0 = pr.q.c0 || 0, lim = pr.q.hw + (pr.lat < c0 ? pr.q.sl : pr.q.sr) - (k.big > 0 ? 1.3 : 1);
   if (Math.abs(pr.lat - c0) > lim) { const sd = Math.sign(pr.lat - c0), q = pr.q; k.x = q.x + q.rx * (c0 + sd * lim); k.z = q.z + q.rz * (c0 + sd * lim); const al = Math.sin(k.mv) * q.tx + Math.cos(k.mv) * q.tz, out = (Math.sin(k.mv) * q.rx + Math.cos(k.mv) * q.rz) * sd * Math.sign(k.sp || 1);
     if (out > 0) { const ty = Math.atan2(q.tx, q.tz) + (al < 0 ? Math.PI : 0); k.mv = ty; k.yaw += wrapA(ty - k.yaw) * Math.min(1, 5 * dt + out * .12); if (out > .35 && Math.abs(k.sp) > 10) { k.sp *= 1 - out * .55; k.px = -q.rx * sd * 6; k.pz = -q.rz * sd * 6; Parts.burst(k.x + q.rx * sd, k.y + .8, k.z + q.rz * sd, 8, [0x4a9a3c, 0x8cd050, 0xffffff], 6, .3, .5); if (loc) Snd.land(); if (out > .6) k.drift = 0; } else k.sp *= Math.exp(-1.1 * dt); } pr.lat = c0 + sd * lim; }
   if (!c0) { // islands: slide round the side, with a thump if you drive straight in
-    const M = k.big > 0 ? 2.4 : 1.2, nl = T.push(pr.s, pr.lat, M); if (nl !== pr.lat) { const q = pr.q, sd = nl > pr.lat ? 1 : -1, fw = Math.sin(k.mv) * q.tx + Math.cos(k.mv) * q.tz < 0 ? -1 : 1, m = clamp((T.push(pr.s + .4 * fw, nl - sd * .3, M) - nl) / (.4 * T.STEP), -.8, .8) * (T.isleAt(pr.s + .4 * fw) ? 1 : 0), ty = Math.atan2(q.tx * fw + q.rx * m, q.tz * fw + q.rz * m), da = wrapA(ty - k.mv);
+    const M = k.big > 0 ? 1.8 : 1.2, nl = T.push(pr.s, pr.lat, M); if (nl !== pr.lat) { const q = pr.q, sd = nl > pr.lat ? 1 : -1, fw = Math.sin(k.mv) * q.tx + Math.cos(k.mv) * q.tz < 0 ? -1 : 1, m = clamp((T.push(pr.s + .4 * fw, nl - sd * .3, M) - nl) / (.4 * T.STEP), -.8, .8) * (T.isleAt(pr.s + .4 * fw) ? 1 : 0), ty = Math.atan2(q.tx * fw + q.rx * m, q.tz * fw + q.rz * m), da = wrapA(ty - k.mv);
       k.x = q.x + q.rx * nl; k.z = q.z + q.rz * nl; pr.lat = nl; if (da * sd * fw < 0 && k.sp > 0) { const h = Math.abs(da); k.mv = ty; k.yaw += wrapA(ty - k.yaw) * Math.min(1, 6 * dt + h * .2); if (h > .3 && k.sp > 10 && !(k.bumpT > G.t)) { k.bumpT = G.t + .5; k.sp *= 1 - Math.min(.5, h * .6); Parts.burst(k.x - q.rx * sd, k.y + .9, k.z - q.rz * sd, 9, T.D.theme === "beach" ? [0xe8c890, 0xc89870] : [0x4a9a3c, 0x8cd050, 0xffffff], 6, .3, .5); if (loc) Snd.land(); } else k.sp *= Math.exp(-.7 * dt); } } }
   let ds = pr.s - k.s; if (ds > LEN / 2) ds -= LEN; if (ds < -LEN / 2) ds += LEN; k.prog += ds; k.s = pr.s; k.lat = pr.lat; k.q = pr.q;
 
@@ -347,7 +348,7 @@ function interactions(dt) {
   const K = G.karts;
   for (const k of K) if (mine(k) && k.st !== 3) for (const o of K) { if (o === k || o.st === 3) continue; const dx = o.x - k.x, dz = o.z - k.z, d = Math.hypot(dx, dz), dy = k.y - o.y;
     if ((k.big > 0 && o.cloak > 0) || (o.big > 0 && k.cloak > 0)) continue;
-    if (k.big > 0 && !(o.big > 0)) { if (d < 3.3 && Math.abs(dy) < 3.4 && !k.st && vuln(o) && G.t > o.sqT) { o.sqT = G.t + .5; if (G.locals.includes(k)) Snd.stomp(); emit("stomp", o.i, k.i); } continue; } // a monster just drives over people
+    if (k.big > 0 && !(o.big > 0)) { if (d < 2.6 && Math.abs(dy) < 2.6 && !k.st && vuln(o) && G.t > o.sqT) { o.sqT = G.t + .5; if (G.locals.includes(k)) Snd.stomp(); emit("stomp", o.i, k.i); } continue; } // a monster just drives over people
     if (o.big > 0 && Math.abs(dy) < 3) continue;
     if (d < 1.9 && dy > .5 && dy < 2.6 && (k.vy - (o.ground ? 0 : o.vy)) < 0 && !k.ground && !k.st && k.stompCd <= 0 && vuln(o)) { k.stompCd = .4; k.vy = 11.5; k.airT = 0; const sh = o.shield > 0; if (G.locals.includes(k)) Snd.stomp(); if (!sh) boost(k, .9); emit("stomp", o.i, k.i); continue; }
     if (d < 2.1 && Math.abs(dy) < .9 && d > .01) { const p = (2.1 - d) * .5; k.x -= dx / d * p; k.z -= dz / d * p; if (o.shield > 0 && k.shield <= 0) hurt(k, o.i, "ram"); else { k.px -= dx / d * 40 * dt; k.pz -= dz / d * 40 * dt; } } }
@@ -418,7 +419,7 @@ function drawKart(k, dt, t) {
   const gy = k.q.gap ? k.y : T.height(k.q, k.lat), a = clamp(1 - (k.y - gy) / 9, .3, 1); sh.position.set(k.x, gy + .07, k.z); sh.rotation.set(-slope, k.yaw, 0, "YXZ"); sh.scale.setScalar(a * (1 + k.bigS * BIG));
   shield.visible = k.shield > 0; if (shield.visible) { shield.rotation.set(t, t * 1.7, 0); shield.scale.setScalar(1 + Math.sin(t * 9) * .04); }
   if (k.bees > 0 && !k.m.swarm) g.add(k.m.swarm = makeSwarm()); if (k.m.swarm) { k.m.swarm.visible = k.bees > 0; k.m.swarm.position.y = 1.9; k.m.swarm.spin(t); }
-  const me2 = G.locals.includes(k), gm = !(k.cloak > 0) || star(k) ? 0 : G.attract || me2 ? k.cloak < 1.5 && me2 && Math.floor(t * 8) & 1 ? 0 : 1 : 2; ghost(k, gm); if (gm === 2) sh.visible = false; // you see a ghost, rivals see a faint shimmer
+  const me2 = G.locals.includes(k) || k === G.watch, gm = !(k.cloak > 0) || star(k) ? 0 : G.attract || me2 ? k.cloak < 1.5 && me2 && Math.floor(t * 8) & 1 ? 0 : 1 : 2; ghost(k, gm); if (gm === 2) sh.visible = false; // you see a ghost, rivals see a faint shimmer
   if (!vis || k.st === 3 || gm === 2) return; const fx = Math.sin(yaw), fz = Math.cos(yaw), hot = k.meter > .5, sc = g.scale.x, out = f => { for (const [a, b, c] of k.m.pipes) f(k.x + (Math.cos(yaw) * a + fx * c) * sc, g.position.y + b * sc, k.z + (fz * c - Math.sin(yaw) * a) * sc); }; // each exhaust pipe
   k.puff = (k.puff || 0) - dt; if (k.puff < 0) { k.puff = k.boost > 0 ? .012 : k.drift ? .03 : .11;
     if (k.boost > 0) { out((x, y, z) => Parts.add(x, y, z, -fx * 8, 1, -fz * 8, Math.random() < .5 ? 0xffd21f : 0xff6a1e, .49, .28, 0, -.7)); for (const q of [-1, 1]) Parts.add(k.x - fx * 1.7 + Math.cos(yaw) * q * .6, k.y + .6, k.z - fz * 1.7 - Math.sin(yaw) * q * .6, -fx * 6, .5, -fz * 6, Math.random() < .4 ? 0xffffff : 0xff8a20, .525, .25, 0, -.98); }
@@ -448,15 +449,26 @@ function fumes(dt) { seaside(dt); if (dt > 0 && T.stomps.length) T.stomps.forEac
 // ---- cameras
 function chase(cam, k, c, dt) {
   const f = 1 - Math.exp(-(k.st ? 2 : 6) * dt); if (c.yaw === undefined) { c.yaw = k.mv; c.y = k.y; c.fov = 64; } let tyaw = k.mv + (k.drift ? wrapA(k.yaw - k.mv) * .5 - k.drift * .1 : 0); if (k.fin) { c.orb = (c.orb || 0) + dt * .5; tyaw = k.mv + 2.4 + Math.sin(c.orb) * .5; } c.yaw += wrapA(tyaw - c.yaw) * f; c.y += (k.y - c.y) * (1 - Math.exp(-(k.ground ? 14 : 7) * dt)); c.fov += ((k.boost > 0 ? 78 : 66) - c.fov) * (1 - Math.exp(-6 * dt));
-  const v = !k.fin && k.I?.r ? -1 : 1, s = Math.sin(c.yaw) * v, z = Math.cos(c.yaw) * v; /* looking behind: the same shot from the other side, cut to at once */ let D = 7.6; const bg = k.bigS || 0; D *= 1 + bg * .55; let x = k.x - s * D, w = k.z - z * D, y = c.y + 3.7 + bg * 2.4; const pr = T.project(x, w, k.s, k.lat); if (!pr.q.gap) y = Math.max(y, T.height(pr.q, pr.q.c0 ? pr.lat : clamp(pr.lat, -12, 12)) + 1.6);
-  cam.position.set(x, y, w); cam.up.set(0, 1, 0); cam.lookAt(k.x + s * 4, c.y + 1.5 + bg * 1.4, k.z + z * 4); cam.fov = c.fov * (G.locals.length > 1 ? .82 : cam.aspect < .8 ? 1.12 : 1); cam.updateProjectionMatrix();
+  const v = !k.fin && k.I?.r ? -1 : 1, s = Math.sin(c.yaw) * v, z = Math.cos(c.yaw) * v; /* looking behind: the same shot from the other side, cut to at once */ let D = 7.6; const bg = k.bigS || 0; D *= 1 + bg * .31; let x = k.x - s * D, w = k.z - z * D, y = c.y + 3.7 + bg * 1.36; const pr = T.project(x, w, k.s, k.lat); if (!pr.q.gap) y = Math.max(y, T.height(pr.q, pr.q.c0 ? pr.lat : clamp(pr.lat, -12, 12)) + 1.6);
+  cam.position.set(x, y, w); cam.up.set(0, 1, 0); cam.lookAt(k.x + s * 4, c.y + 1.5 + bg * .8, k.z + z * 4); cam.fov = c.fov * (G.locals.length > 1 ? .82 : cam.aspect < .8 ? 1.12 : 1); cam.updateProjectionMatrix();
 }
 // behind the menu: follow the picked racer (player two's while they choose), from a new angle every seven seconds
 const reel = { ch: -1, t: 0 };
-function showreel(cam, t) { const ch = view === "split" ? Opt.char2 : Opt.char, k = G.karts.find(k => k.ch === ch) || G.karts[0]; if (!k) return; if (reel.ch !== ch) { reel.ch = ch; reel.t = t; } t -= reel.t; const n = Math.floor(t / 7), mode = n % 3, u = t % 7, W2 = innerWidth > 620; const a = k.mv + (mode === 0 ? 2.6 + u * .1 : mode === 1 ? -2.3 - u * .12 : Math.PI - .5), d = 9 + (mode === 2 ? 4 : 0); let sx = k.x - Math.sin(a) * d, sz = k.z - Math.cos(a) * d; if (k.y < -6) { const q = T.project(sx, sz, k.s), l = clamp(q.lat, -q.q.hw + 1, q.q.hw - 1); sx = q.q.x + q.q.rx * l; sz = q.q.z + q.q.rz * l; } cam.position.set(sx, k.y + 3 + mode, sz); // stay inside the tunnels
+function showreel(cam, t) { const ch = view === "split" ? Opt.char2 : Opt.char, k = G.karts.find(k => k.ch === ch) || G.karts[0]; if (!k) return; if (reel.ch !== ch) { reel.ch = ch; reel.t = t; } shoot(cam, k, t - reel.t, k.mv, $("v-" + view)); }
+// one moving shot of a racer, from a new angle every seven seconds, framed beside a panel
+function shoot(cam, k, t, mv, panel) { const n = Math.floor(t / 7), mode = n % 3, u = t % 7, W2 = innerWidth > 620; const a = mv + (mode === 0 ? 2.6 + u * .1 : mode === 1 ? -2.3 - u * .12 : Math.PI - .5), d = 9 + (mode === 2 ? 4 : 0); let sx = k.x - Math.sin(a) * d, sz = k.z - Math.cos(a) * d; if (k.y < -6) { const q = T.project(sx, sz, k.s), l = clamp(q.lat, -q.q.hw + 1, q.q.hw - 1); sx = q.q.x + q.q.rx * l; sz = q.q.z + q.q.rz * l; } cam.position.set(sx, k.y + 3 + mode, sz); // stay inside the tunnels
    cam.lookAt(k.x, k.y + 1.2, k.z);
   { const c = cam.position, vx = k.x - c.x, vz = k.z - c.z, L = Math.hypot(vx, vz) || 1; for (const o of G.karts) { if (o === k) continue; const dx = o.x - c.x, dz = o.z - c.z, f = (dx * vx + dz * vz) / L; if (f > -2 && f < L - .5 && Math.abs(dx * vz - dz * vx) / L < 1.4 + 1.8 * f / L) o.m.G.visible = o.m.sh.visible = false; } } // nobody blocks the shot
-  cam.fov = 60; if (W2) cam.rotateY(Math.atan(clamp($("v-" + view).getBoundingClientRect().right / innerWidth, 0, .8) * Math.tan(Math.PI / 6) * cam.aspect)); /* centred in the space beside the panel */ cam.updateProjectionMatrix(); }
+  cam.fov = 60; if (W2) cam.rotateY(Math.atan(clamp(panel.getBoundingClientRect().right / innerWidth, 0, .8) * Math.tan(Math.PI / 6) * cam.aspect)); /* centred in the space beside the panel */ cam.updateProjectionMatrix(); }
+
+// behind the results: follow whoever will finish next. It stays with them a moment past the line, then moves on to the next one
+const spectating = () => !G.attract && !$("res").hidden && G.locals.length > 0 && G.locals.every(k => k.fin);
+const spec = { t: 0, n: 0, mv: 0, hold: 0 };
+function spectate(cam, t, dt) {
+  let k = G.watch; const n = Math.floor((t - spec.t) / 7); spec.hold = k?.fin ? spec.hold + dt : 0;
+  if (!k || n !== spec.n || spec.hold > 2.5) { const next = G.order.find(o => !o.fin) || k || G.locals[0]; spec.n = n; spec.hold = 0; if (next !== k) { k = G.watch = next; spec.t = t; spec.n = 0; spec.mv = k.mv; } }
+  spec.mv += wrapA(k.mv - spec.mv) * (1 - Math.exp(-6 * dt)); shoot(cam, k, t - spec.t, spec.mv, $("res").firstElementChild);
+}
 
 // ---- HUD
 const ICON = ["", `<path d="M6 34h22l-4 12 26-24H32l6-14z" fill="#ff6a1e" stroke="#1d2433" stroke-width="4" stroke-linejoin="round"/>`, `<circle cx="28" cy="28" r="21" fill="#8ed6ff" stroke="#1d2433" stroke-width="4"/><path d="M16 24a14 14 0 0 1 11-10" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/>`, `<path d="M42 8 18 36" stroke="#1d2433" stroke-width="9" stroke-linecap="round"/><path d="M42 8 18 36" stroke="#d6924a" stroke-width="4" stroke-linecap="round"/><path d="m8 27 21 19M10 30l-5 8m11-2-5 8m11-3-5 8m12-3-5 7" stroke="#1d2433" stroke-width="5" stroke-linecap="round"/>`, `<path d="M28 3 42 27H14z" fill="#e23a2e" stroke="#1d2433" stroke-width="4" stroke-linejoin="round"/><circle cx="28" cy="31" r="9" fill="#f3b88c" stroke="#1d2433" stroke-width="3"/><path d="M17 32c1 12 8 17 11 20 3-3 10-8 11-20-4 6-18 6-22 0z" fill="#fff" stroke="#1d2433" stroke-width="3" stroke-linejoin="round"/>`,
@@ -484,7 +496,7 @@ function hud(now) {
   hudN++; huds.forEach((h, i) => { const k = h.k; h.meter.firstChild.style.width = (k.drift ? clamp(k.meter, 0, 1) * 100 : 0) + "%"; h.meter.firstChild.className = k.meter > .5 ? "hot" : "";
     const tg = !k.fin && !k.st ? stompTarget(k) : null; if (tg) place(h, h.ret, tg, cams[i], 3 + Math.sin(now / 90) * .2); else h.ret.hidden = true;
     const hs = G.karts.filter(o => o !== k); while (h.tags.children.length < hs.length) { const d = document.createElement("div"); d.className = "tag t o"; h.tags.append(d); } // names of nearby racers, fading out with distance
-    [...h.tags.children].forEach((d, j) => { const o = hs[j], r = o ? Math.hypot(o.x - k.x, o.z - k.z) : 1e9; if (r > TAG_R || Math.abs(o.y - k.y) > 12 || o.cloak > 0 || o.st === 3 || (o.x - cams[i].position.x) ** 2 + (o.z - cams[i].position.z) ** 2 < 25) { d.hidden = true; return; } if (d.textContent !== o.name) d.textContent = o.name; d.style.opacity = clamp((TAG_R - r) / 8, 0, 1).toFixed(2); place(h, d, o, cams[i], 3.6 + o.bigS * 4); });
+    [...h.tags.children].forEach((d, j) => { const o = hs[j], r = o ? Math.hypot(o.x - k.x, o.z - k.z) : 1e9; if (r > TAG_R || Math.abs(o.y - k.y) > 12 || o.cloak > 0 || o.st === 3 || (o.x - cams[i].position.x) ** 2 + (o.z - cams[i].position.z) ** 2 < 25) { d.hidden = true; return; } if (d.textContent !== o.name) d.textContent = o.name; d.style.opacity = clamp((TAG_R - r) / 8, 0, 1).toFixed(2); place(h, d, o, cams[i], 3.6 + o.bigS * 2.3); });
     if (h.msgT && now > h.msgT) { h.msg.replaceChildren(); h.msgT = 0; }
     if (hudN % 4) return; setT(h, "pos", `${k.rank}<sup>${ord(k.rank).slice(1)}</sup>`, 1); const L = clamp(Math.floor(k.prog / LEN) + 1, 1, G.laps); if (L > k.lastLap && k.lastLap && !k.fin) { Snd.lap(); pop(k, L === G.laps ? "Final lap!" : "Lap " + L, 1.2); } if (L > k.lastLap) k.lastLap = L; setT(h, "lap", `Lap ${L}/${G.laps}<small>${time(Math.max(0, k.fin || G.t))}</small>`, 1);
     const ic = k.roll > 0 ? 1 + Math.floor(now / 90) % (ICON.length - 1) : k.item; setT(h, "item", ICON[ic] || "", 1); h.item.className = "item" + (ic ? "" : " off") + (k.clov >= 10 ? " ju" : ""); setT(h, "clov", "♣ " + k.clov); h.clov.classList.toggle("full", k.clov >= 10); setT(h, "pips", k.drift ? "●".repeat(k.chain) : "");
@@ -496,7 +508,7 @@ function hud(now) {
 }
 function showResults() { $("res").hidden = false; keys.clear(); fillResults(); if (G.locals.every(k => k.fin)) document.activeElement?.blur(); else $("b-again").focus({ preventScroll: true }); }
 function drawVote() {
-  const over = G.locals.length > 0 && G.locals.every(k => k.fin), hs = S.hs, on = over && hs?.vo?.length > 0, el = $("vote"); $("votebox").hidden = !on; $("res").classList.toggle("voting", on); const solo = S.net instanceof Net.SoloLink, wait = on ? racing() : [], b = $("b-again");
+  const over = G.locals.length > 0 && G.locals.every(k => k.fin), hs = S.hs, on = over && hs?.vo?.length > 0, el = $("vote"); $("votebox").hidden = !on; $("res").classList.toggle("voting", on); const solo = S.net instanceof Net.SoloLink, wait = on ? racing() : [], b = $("b-again"); $("res").classList.toggle("left", on && hs.vt === null && (wait.length > 0 || $("res").classList.contains("left"))); // beside the action while others race, centred once the clock starts
   b.textContent = !over ? "Resume" : solo ? "Start now" : "Don't wait"; b.hidden = over && !(on && S.host && (solo || (hs.vt === null && wait.length))); if (!on) return;
   if (el.dataset.id !== hs.id) { el.dataset.id = hs.id; el.replaceChildren(...hs.vo.map(m => { const c = document.createElement("button"), i = new Image(), n = document.createElement("b"), w = document.createElement("span"); i.src = SHOTS[m]; i.alt = ""; n.className = "t"; n.textContent = LEVELS[m].name; w.className = "who"; c.append(i, n, w); c.onclick = () => castVote(m); return c; })); }
   const mineV = S.net.peers().find(q => q.id === me())?.p.v; [...el.children].forEach((c, i) => { const m = hs.vo[i], who = voters(m), key = who.map(q => q.id + q.p.c).join(); c.setAttribute("aria-pressed", !!mineV && mineV[0] === hs.id && mineV[1] === m); if (c.dataset.k !== key) { c.dataset.k = key; c.lastChild.replaceChildren(...who.map(q => { const f = new Image(); f.src = FACES[q.p.c & 7]; f.alt = f.title = cleanName(q.p.n); return f; })); } });
@@ -544,9 +556,9 @@ function advance(now) { let dt = Math.min(.25, (now - last) / 1000); last = now;
 function frame(now) {
   requestAnimationFrame(frame); if (now <= last) return; const dt = Math.min(.05, advance(now)); if (!G.paused) T0 += dt; U.uTime.value = T0;
   if (!G.paused) { for (const k of G.karts) drawKart(k, dt, T0); world.anim(T0, dt); world.bales(G.t); world.hazards(G.t, dt); fumes(dt); Parts.step(dt); }
-  const n = Math.max(1, G.locals.length); renderer.setScissorTest(n > 1); 
-  for (let i = 0; i < n; i++) { const cam = cams[i], h = Math.floor(H / n), y = n > 1 ? (1 - i) * h : 0; cam.aspect = W / h; if (G.attract || !G.locals[i]) showreel(cam, T0); else if (!G.paused) chase(cam, G.locals[i], G.camS[i], dt); renderer.setViewport(0, y, W, h); renderer.setScissor(0, y, W, h); U.uSnap.value.set(W / 2, h / 2); mood(cam, cam.position.y); if (!i) Snd.under(cam.und || 0); Parts.mat.uniforms.uH.value = h * .9; world.sky.position.copy(cam.position); cam.updateMatrixWorld(); renderer.setClearColor(U.uFog.value); renderer.clear(); renderer.render(scene, cam); }
-  hud(now); for (let i = 0; i < 2; i++) { const k = G.locals[i]; Snd.engine(i, !!k && !G.paused && k.st !== 3, k ? Math.abs(k.sp) : 0, k?.boost > 0, k?.cutT > 0, k?.big > 0); }
+  const sp = spectating(), n = sp ? 1 : Math.max(1, G.locals.length); document.body.classList.toggle("spec", sp); renderer.setScissorTest(n > 1); 
+  for (let i = 0; i < n; i++) { const cam = cams[i], h = Math.floor(H / n), y = n > 1 ? (1 - i) * h : 0; cam.aspect = W / h; if (sp) spectate(cam, T0, dt); else if (G.attract || !G.locals[i]) showreel(cam, T0); else if (!G.paused) chase(cam, G.locals[i], G.camS[i], dt); renderer.setViewport(0, y, W, h); renderer.setScissor(0, y, W, h); U.uSnap.value.set(W / 2, h / 2); mood(cam, cam.position.y); if (!i) Snd.under(cam.und || 0); Parts.mat.uniforms.uH.value = h * .9; world.sky.position.copy(cam.position); cam.updateMatrixWorld(); renderer.setClearColor(U.uFog.value); renderer.clear(); renderer.render(scene, cam); }
+  hud(now); for (let i = 0; i < 2; i++) { const k = sp ? i ? null : G.watch : G.locals[i]; Snd.engine(i, !!k && !G.paused && k.st !== 3, k ? Math.abs(k.sp) : 0, k?.boost > 0, k?.cutT > 0, k?.big > 0); }
 }
 // a hidden tab still has to run its mower (and, for a host, the bots)
 try { const w = new Worker(URL.createObjectURL(new Blob(["setInterval(()=>postMessage(0),40)"], { type: "text/javascript" }))); w.onmessage = () => { if (document.hidden && S.net && !(S.net instanceof Net.SoloLink)) advance(performance.now()); }; } catch {}
