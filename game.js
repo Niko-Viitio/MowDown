@@ -274,7 +274,7 @@ function physics(k, I, dt) {
 
   // speed
   const off = Math.abs(k.lat - (k.q.c0 || 0)) > k.q.hw, tall = k.ground && (off && Grass.tall(k.s + 1, k.lat) || !(k.cloak > 0) && fertTall(k.s + 1, k.lat) || T.sandAt(k.s, k.lat)), bo = k.boost > 0;
-  const stat = statOf(k); let top = (30 * stat.top + k.clov * .15) * (k.aiK || 1) + (bo ? 12 : 0) + (k.big > 0 ? 8 : 0); if (tall && !(k.big > 0)) { k.slow = .12; } k.slow = Math.max(0, (k.slow || 0) - dt); if (k.slow) top *= bo ? .84 : .52; else if (off) top *= .95; if (k.drift) top *= .97; if (k.bees > 0) top *= .74; k.wet = k.ground && T.wetAt(k.s, k.lat) ? .25 : Math.max(0, (k.wet || 0) - dt);
+  const stat = statOf(k); let top = (30 * stat.top + k.clov * .15) * (k.aiK || 1) + (bo ? 12 : 0) + (k.big > 0 ? 13 : 0); if (tall && !(k.big > 0)) { k.slow = .12; } k.slow = Math.max(0, (k.slow || 0) - dt); if (k.slow) top *= bo ? .84 : .52; else if (off) top *= .95; if (k.drift) top *= .97; if (k.bees > 0) top *= .74; k.wet = k.ground && T.wetAt(k.s, k.lat) ? .25 : Math.max(0, (k.wet || 0) - dt);
   k.boost = Math.max(0, k.boost - dt); k.bPop = Math.max(0, (k.bPop || 0) - dt);
   if (k.st) k.sp *= Math.exp(-(k.st === 1 ? 2.2 : 1.2) * dt);
   else if (I.brake && ctl) k.sp = k.sp > 0 ? k.sp - 42 * dt : Math.max(-9, k.sp - 14 * dt);
