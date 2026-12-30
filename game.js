@@ -257,7 +257,7 @@ function physics(k, I, dt) {
   // hop, slide, turbo
   const turbo = () => { k.chain++; boost(k, .55 + k.meter * .65); if (loc && k.chain === 3) pop(k, "Triple turbo!", .9); };
   if (k.drift) { const held = k.slideKey === "a" ? I.a : I.b, tap = k.slideKey === "a" ? bP : aP;
-    if (!held || k.sp < 9 || !ctl) { if (!held && ctl && k.sp >= 9 && k.meter > .5 && k.chain < 3) turbo(); /* letting go in the red fires it */ k.yaw += wrapA(k.mv - k.yaw) * .6; k.drift = 0; k.meter = 0; k.armed = false; }
+    if (!held || k.sp < 9 || !ctl) { if (!held && ctl && k.sp >= 9 && k.meter > .5 && k.chain < 3) turbo(); /* letting go in the green fires it */ k.yaw += wrapA(k.mv - k.yaw) * .6; k.drift = 0; k.meter = 0; k.armed = false; }
     else { if (k.chain < 3) k.meter = Math.min(1, k.meter + dt / 1.25);
       if (tap && k.chain < 3) { if (k.meter > .5) turbo(); else { k.chain = 3; if (loc) Snd.fizzle(); } k.meter = 0; }
     } }
@@ -393,16 +393,16 @@ function tick(dt) {
 
 // ---- input
 const keys = new Set(), touch = {};
-const MAPS = { solo: { L: ["KeyA", "ArrowLeft"], R: ["KeyD", "ArrowRight"], U: ["KeyW", "ArrowUp"], D: ["KeyS", "ArrowDown"], a: ["Space", "KeyJ"], b: ["KeyK", "KeyX"], i: ["KeyL", "KeyZ", "KeyE", "Enter"] }, p0: { L: ["KeyA"], R: ["KeyD"], U: ["KeyW"], D: ["KeyS"], a: ["KeyF"], b: ["KeyG"], i: ["KeyH"] }, p1: { L: ["ArrowLeft"], R: ["ArrowRight"], U: ["ArrowUp"], D: ["ArrowDown"], a: ["KeyI"], b: ["KeyO"], i: ["KeyP"] } };
+const MAPS = { solo: { L: ["KeyA", "ArrowLeft"], R: ["KeyD", "ArrowRight"], U: ["KeyW", "ArrowUp"], D: ["KeyS", "ArrowDown"], a: ["Space", "KeyJ"], b: ["KeyK", "KeyX"], i: ["KeyL", "KeyZ", "KeyE", "Enter"], r: ["ShiftLeft"] }, p0: { L: ["KeyA"], R: ["KeyD"], U: ["KeyW"], D: ["KeyS"], a: ["KeyF"], b: ["KeyG"], i: ["KeyH"], r: ["ShiftLeft"] }, p1: { L: ["ArrowLeft"], R: ["ArrowRight"], U: ["ArrowUp"], D: ["ArrowDown"], a: ["KeyI"], b: ["KeyO"], i: ["KeyP"], r: ["KeyU"] } };
 const typing = e => /INPUT|TEXTAREA/.test(e.target.tagName) && e.target.type !== "range";
 addEventListener("keydown", e => { if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return; if (document.body.classList.contains("racing")) { if (e.code === "Escape") { togglePause(); return; } if (/^(Digit|Numpad)[123]$/.test(e.code) && !$("res").hidden && !$("votebox").hidden) { castVote(S.hs.vo[e.code.slice(-1) - 1]); return; } if ($("res").hidden) { if (e.code !== "Tab") e.preventDefault(); keys.add(e.code); } } });
 addEventListener("keyup", e => keys.delete(e.code)); addEventListener("blur", () => keys.clear());
 for (const b of $("touch").querySelectorAll("[data-k]")) { const set = v => e => { e.preventDefault(); touch[b.dataset.k] = v; }; b.addEventListener("pointerdown", set(true)); for (const n of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(n, set(false)); b.addEventListener("contextmenu", e => e.preventDefault()); }
 function readInput(n) {
-  const two = G.locals.length > 1, m = two ? MAPS["p" + n] : MAPS.solo, h = k => m[k].some(c => keys.has(c)), I = { steer: (h("R") ? 1 : 0) - (h("L") ? 1 : 0), gas: h("U"), brake: h("D"), a: h("a"), b: h("b"), i: h("i") };
+  const two = G.locals.length > 1, m = two ? MAPS["p" + n] : MAPS.solo, h = k => m[k].some(c => keys.has(c)), I = { steer: (h("R") ? 1 : 0) - (h("L") ? 1 : 0), gas: h("U"), brake: h("D"), a: h("a"), b: h("b"), i: h("i"), r: h("r") };
   let pads = []; try { pads = [...(navigator.getGamepads?.() || [])].filter(Boolean); } catch {} const p = pads[two && pads.length < 2 ? (n === 1 ? 0 : 9) : n];
-  if (p) { const B = i => p.buttons[i]?.pressed, x = p.axes[0] || 0; if (Math.abs(x) > .18) I.steer = x; if (B(14)) I.steer = -1; if (B(15)) I.steer = 1; I.gas ||= B(0) || B(7); I.brake ||= B(1) || B(6); I.a ||= B(5); I.b ||= B(4); I.i ||= B(2) || B(3); if (B(9) && !p._s) togglePause(); }
-  if (!$("touch").hidden && !n) { if (touch.L) I.steer = -1; if (touch.R) I.steer = 1; I.gas = !I.brake; I.a ||= !!touch.A; I.b ||= !!touch.B; I.i ||= !!touch.I; }
+  if (p) { const B = i => p.buttons[i]?.pressed, x = p.axes[0] || 0; if (Math.abs(x) > .18) I.steer = x; if (B(14)) I.steer = -1; if (B(15)) I.steer = 1; I.gas ||= B(0) || B(7); I.brake ||= B(1) || B(6); I.a ||= B(5); I.b ||= B(4); I.i ||= B(2) || B(3); I.r ||= B(11); if (B(9) && !p._s) togglePause(); }
+  if (!$("touch").hidden && !n) { if (touch.L) I.steer = -1; if (touch.R) I.steer = 1; I.gas = !I.brake; I.a ||= !!touch.A; I.b ||= !!touch.B; I.i ||= !!touch.I; I.r ||= !!touch.V; }
   return I;
 }
 
@@ -421,8 +421,8 @@ function drawKart(k, dt, t) {
   const me2 = G.locals.includes(k), gm = !(k.cloak > 0) || star(k) ? 0 : G.attract || me2 ? k.cloak < 1.5 && me2 && Math.floor(t * 8) & 1 ? 0 : 1 : 2; ghost(k, gm); if (gm === 2) sh.visible = false; // you see a ghost, rivals see a faint shimmer
   if (!vis || k.st === 3 || gm === 2) return; const fx = Math.sin(yaw), fz = Math.cos(yaw), hot = k.meter > .5, sc = g.scale.x, out = f => { for (const [a, b, c] of k.m.pipes) f(k.x + (Math.cos(yaw) * a + fx * c) * sc, g.position.y + b * sc, k.z + (fz * c - Math.sin(yaw) * a) * sc); }; // each exhaust pipe
   k.puff = (k.puff || 0) - dt; if (k.puff < 0) { k.puff = k.boost > 0 ? .012 : k.drift ? .03 : .11;
-    if (k.boost > 0) { out((x, y, z) => Parts.add(x, y, z, -fx * 8, 1, -fz * 8, Math.random() < .5 ? 0xffd21f : 0xff6a1e, .7, .28, 0, -1)); for (const q of [-1, 1]) Parts.add(k.x - fx * 1.7 + Math.cos(yaw) * q * .6, k.y + .6, k.z - fz * 1.7 - Math.sin(yaw) * q * .6, -fx * 6, .5, -fz * 6, Math.random() < .4 ? 0xffffff : 0xff8a20, .75, .25, 0, -1.4); }
-    else out((x, y, z) => Parts.add(x, y, z, 0, 2, 0, hot && k.drift ? 0x22222c : 0xe4e4e0, hot ? .55 : .3, .5, 0, .8));
+    if (k.boost > 0) { out((x, y, z) => Parts.add(x, y, z, -fx * 8, 1, -fz * 8, Math.random() < .5 ? 0xffd21f : 0xff6a1e, .49, .28, 0, -.7)); for (const q of [-1, 1]) Parts.add(k.x - fx * 1.7 + Math.cos(yaw) * q * .6, k.y + .6, k.z - fz * 1.7 - Math.sin(yaw) * q * .6, -fx * 6, .5, -fz * 6, Math.random() < .4 ? 0xffffff : 0xff8a20, .525, .25, 0, -.98); }
+    else out((x, y, z) => Parts.add(x, y, z, 0, 2, 0, hot && k.drift ? 0x22222c : 0xe4e4e0, hot ? .385 : .21, .5, 0, .56));
     if (k.ground && k.sp > 6 && T.sandAt(k.s, k.lat)) for (const q of [-1, 1]) Parts.add(k.x + Math.cos(yaw) * q, k.y + .2, k.z - Math.sin(yaw) * q, Math.cos(yaw) * q * 3, 4, -Math.sin(yaw) * q * 3, (T.D.sandCol || [0xf4dca0, 0xe4c480])[q > 0 ? 0 : 1], .5, .5, 12);
     if (k.drift && k.ground) for (const q of [-1, 1]) Parts.add(k.x - fx * .9 + Math.cos(yaw) * q, k.y + .2, k.z - fz * .9 - Math.sin(yaw) * q, (Math.random() - .5) * 3, 1.5, (Math.random() - .5) * 3, T.wetAt(k.s, k.lat) ? 0x9fe4f4 : hot ? 0xff5a30 : k.q.gap ? 0xffffff : T.D.dust || 0xe8cc98, .5, .4, 0, 1); if (k.ground && k.sp > 6 && !k.drift && T.wetAt(k.s, k.lat)) for (const q of [-1, 1]) Parts.add(k.x + Math.cos(yaw) * q, k.y + .2, k.z - Math.sin(yaw) * q, Math.cos(yaw) * q * 4, 3, -Math.sin(yaw) * q * 4, 0xc4f0fa, .4, .4, 12); }
 }
@@ -448,7 +448,7 @@ function fumes(dt) { seaside(dt); if (dt > 0 && T.stomps.length) T.stomps.forEac
 // ---- cameras
 function chase(cam, k, c, dt) {
   const f = 1 - Math.exp(-(k.st ? 2 : 6) * dt); if (c.yaw === undefined) { c.yaw = k.mv; c.y = k.y; c.fov = 64; } let tyaw = k.mv + (k.drift ? wrapA(k.yaw - k.mv) * .5 - k.drift * .1 : 0); if (k.fin) { c.orb = (c.orb || 0) + dt * .5; tyaw = k.mv + 2.4 + Math.sin(c.orb) * .5; } c.yaw += wrapA(tyaw - c.yaw) * f; c.y += (k.y - c.y) * (1 - Math.exp(-(k.ground ? 14 : 7) * dt)); c.fov += ((k.boost > 0 ? 78 : 66) - c.fov) * (1 - Math.exp(-6 * dt));
-  const s = Math.sin(c.yaw), z = Math.cos(c.yaw); let D = 7.6; const bg = k.bigS || 0; D *= 1 + bg * .55; let x = k.x - s * D, w = k.z - z * D, y = c.y + 3.7 + bg * 2.4; const pr = T.project(x, w, k.s, k.lat); if (!pr.q.gap) y = Math.max(y, T.height(pr.q, pr.q.c0 ? pr.lat : clamp(pr.lat, -12, 12)) + 1.6);
+  const v = !k.fin && k.I?.r ? -1 : 1, s = Math.sin(c.yaw) * v, z = Math.cos(c.yaw) * v; /* looking behind: the same shot from the other side, cut to at once */ let D = 7.6; const bg = k.bigS || 0; D *= 1 + bg * .55; let x = k.x - s * D, w = k.z - z * D, y = c.y + 3.7 + bg * 2.4; const pr = T.project(x, w, k.s, k.lat); if (!pr.q.gap) y = Math.max(y, T.height(pr.q, pr.q.c0 ? pr.lat : clamp(pr.lat, -12, 12)) + 1.6);
   cam.position.set(x, y, w); cam.up.set(0, 1, 0); cam.lookAt(k.x + s * 4, c.y + 1.5 + bg * 1.4, k.z + z * 4); cam.fov = c.fov * (G.locals.length > 1 ? .82 : cam.aspect < .8 ? 1.12 : 1); cam.updateProjectionMatrix();
 }
 // behind the menu: follow the picked racer (player two's while they choose), from a new angle every seven seconds
