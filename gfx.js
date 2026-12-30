@@ -117,7 +117,11 @@ const TX = {
   snow: tex((x, y) => { const b = near(leaf, x, y); return shade([238, 246, 255], .93 + b[1] * .06 + R0() * .03 - (b[0] > 4.6 ? .05 : 0)); }),
   snowpath: tex((x, y) => { const p = near(slab, x, y), b = near(blot, x, y); if (p[2] - p[0] < 3.4 + b[1] * 3) return shade([232, 242, 252], .94 + R0() * .06); return shade([168, 176, 194], .86 + p[1] * .2 + R0() * .06); }),
   ice: tex((x, y) => { const p = near(slab, x, y), v = noise2(x * .12, y * .12); if (p[2] - p[0] < .75) return [240, 252, 255]; return shade([148, 208, 236], .88 + v * .22 + ((x + y * 2) % 41 < 2 ? .12 : 0)); }),
-  frost: tex((x, y) => { const b = near(leaf, x, y), s = y > 44 + Math.sin(x * TAU / 32) * 4 + Math.sin(x * TAU / 13) * 2; return s || b[1] > .84 && b[0] < 3 ? shade([240, 247, 255], .94 + R0() * .06) : shade([44, 106, 88], (b[0] < 2 ? 1.3 : b[0] < 3.6 ? 1 : .66) * (.85 + b[1] * .3)); })
+  frost: tex((x, y) => { const b = near(leaf, x, y), s = y > 44 + Math.sin(x * TAU / 32) * 4 + Math.sin(x * TAU / 13) * 2; return s || b[1] > .84 && b[0] < 3 ? shade([240, 247, 255], .94 + R0() * .06) : shade([44, 106, 88], (b[0] < 2 ? 1.3 : b[0] < 3.6 ? 1 : .66) * (.85 + b[1] * .3)); }),
+  fairway: tex((x, y) => { const b = near(leaf, x, y), s = (y >> 5) & 1; return shade(s ? [126, 208, 78] : [98, 184, 62], .93 + b[1] * .06 + R0() * .06); }),
+  green: tex((x, y) => shade(((x >> 4) + (y >> 4)) & 1 ? [120, 214, 104] : [104, 200, 92], .96 + R0() * .06)),
+  moss: tex((x, y) => { const b = near(leaf, x, y); return shade([66, 122, 92], .8 + b[1] * .24 + R0() * .14); }),
+  cobble: tex((x, y) => { const r = Math.floor(y / 10.67), ox = (x + (r & 1) * 8) % 64, cx = ox % 16 - 8, cy = y % 10.67 - 5.3, d = (cx / 7.4) ** 2 + (cy / 4.9) ** 2, k = (r * 7 + Math.floor(ox / 16) * 5) % 6; return d > 1 ? shade([84, 88, 80], .85 + R0() * .2) : shade([186, 180, 172], .8 + k * .045 + (1 - d) * .1 + R0() * .05); })
 };
 const MAT = {
   dirt: makeMat(TX.dirt, { aff: .4 }), slab: makeMat(TX.slab, { aff: .4 }), grass: makeMat(TX.grass, { aff: .4 }),
@@ -128,7 +132,8 @@ const MAT = {
   tile: makeMat(TX.tile, { aff: .4 }), soil: makeMat(TX.soil, { aff: .4 }), brick: makeMat(TX.brick, { aff: .3 }), pipe: makeMat(TX.pipe, { aff: .3, side: 2 }),
   field: makeMat(TX.field, { aff: .4 }), corn: makeMat(TX.corn, { side: 2, sway: true, lit: 0 }), cornwall: makeMat(TX.corn, { side: 2, lit: 0 }), hay: makeMat(TX.hay, { lit: .55 }), barn: makeMat(TX.barn, { side: 2 }),
   snow: makeMat(TX.snow, { aff: .4 }), snowpath: makeMat(TX.snowpath, { aff: .4 }), ice: makeMat(TX.ice, { aff: .3, side: 2 }), frost: makeMat(TX.frost, { aff: .3 }), icy: makeMat(TX.ice, { alpha: .75, lit: 0 }),
-  glass: makeMat(TX.white, { alpha: .15, lit: 0, side: 2 }), pool: makeMat(TX.white, { alpha: .9, add: true, lit: 0, fog: 0, side: 2 }), wet: makeMat(TX.water, { alpha: .5, lit: 0, scroll: [.12, .05] }),
+  fairway: makeMat(TX.fairway, { aff: .4 }), green: makeMat(TX.green, { aff: .3 }), moss: makeMat(TX.moss, { aff: .4 }), cobble: makeMat(TX.cobble, { aff: .4 }),
+  glass: makeMat(TX.white, { alpha: .15, lit: 0, side: 2 }), ghost: makeMat(TX.white, { alpha: .34 }), ghost2: makeMat(TX.white, { alpha: .07 }), pool: makeMat(TX.white, { alpha: .9, add: true, lit: 0, fog: 0, side: 2 }), wet: makeMat(TX.water, { alpha: .5, lit: 0, scroll: [.12, .05] }),
   tuft: makeMat(TX.tuft, { side: 2, sway: true, lit: 0 }), white2: makeMat(TX.white, { side: 2 }),
   shadow: makeMat(TX.white, { alpha: .34, lit: 0 }), sky: makeMat(TX.white, { lit: 0, fog: 0, side: 1 }), glow: makeMat(TX.white, { lit: 0, fog: 0 })
 };
