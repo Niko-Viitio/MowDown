@@ -538,6 +538,7 @@ const TAG_R = 48; // metres within which a name shows
 let hudN = 0;
 const FLAG = `<svg width="22" height="22" viewBox="0 0 22 22" role="img" aria-label="Finished"><path d="M4 2v19" stroke="#1d2433" stroke-width="4" stroke-linecap="round"/><path d="M4 2h16v11H4z" fill="#fff" stroke="#1d2433" stroke-width="2.4" stroke-linejoin="round"/><path d="M5 3h4v3H5zM13 3h4v3h-4zM9 6h4v3H9zM17 6h2v3h-2zM5 9h4v3H5zM13 9h4v3h-4z" fill="#1d2433"/></svg>`; // for racers who are home
 function hud(now) {
+  { const w = $("watch"), k = spectating() ? G.watch : null; if (k) { if (w.textContent !== k.name) w.textContent = k.name; place({ el: $("c") }, w, k, cams[0], 3.7 + (k.bigS || 0) * 2.3); } else w.hidden = true; } // who the camera is following behind the results
   hudN++; huds.forEach((h, i) => { const k = h.k; h.meter.firstChild.style.width = (k.drift ? clamp(k.meter, 0, 1) * 100 : 0) + "%"; h.meter.firstChild.className = k.meter > .5 ? "hot" : "";
     const tg = !k.fin && !k.st ? stompTarget(k) : null; if (tg) place(h, h.ret, tg, cams[i], 3 + Math.sin(now / 90) * .2); else h.ret.hidden = true;
     const hs = G.karts.filter(o => o !== k); while (h.tags.children.length < hs.length) { const d = document.createElement("div"); d.className = "tag t o"; h.tags.append(d); } // names of nearby racers, fading out with distance
