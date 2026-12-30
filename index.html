@@ -34,6 +34,14 @@ button,input{font:inherit;color:inherit}
 #feed{position:fixed;right:18px;top:92px;display:grid;gap:4px;justify-items:end;font-size:16px;pointer-events:none}
 .split .pos{font-size:58px}.split .msg{font-size:clamp(20px,3vw,30px)}.split .list,.split .map{display:none}.split .item{width:60px;height:60px;margin-left:-30px;top:8px}.split .item svg{width:40px;height:40px}.split .hud+.hud{border-top:5px solid var(--ink)}.split #feed{top:78px}
 @media(max-width:620px),(max-height:430px){.pos{font-size:56px}.list{display:none}.map{width:84px;height:68px;bottom:auto;top:78px;right:10px}.item{width:60px;height:60px;margin-left:-30px}.item svg{width:40px;height:40px}.clov{left:calc(50% + 38px);top:22px;font-size:20px}.meter{width:120px;height:20px;bottom:auto;top:78px;left:14px}.pips{right:auto;left:140px;bottom:auto;top:76px}.lap{font-size:20px;right:12px}.lap small{font-size:15px}#feed{top:152px;font-size:13px}.touch .pos{bottom:auto;top:8px;left:12px}}
+/* touch: keep the HUD clear of the steering pad (190 x 106, bottom left) and the action buttons (172 x 184, bottom right) */
+@media(min-width:621px) and (min-height:431px){.touch:not(.split) .pos,.touch .hud+.hud .pos{bottom:114px}.touch:not(.split) .meter{bottom:198px}.touch:not(.split) .pips{bottom:200px}.touch .map{bottom:234px}}
+@media(max-height:600px){.touch .list{display:none}.touch #feed div:nth-last-child(n+3){display:none}}
+@media(max-width:620px),(max-height:430px){.touch .map{left:14px;right:auto;top:106px}.touch:not(.split) #feed{top:176px}}
+@media(max-width:900px) and (orientation:portrait){.touch:not(.split) .warn{bottom:234px}.touch .hud+.hud .warn{bottom:190px}}
+@media(min-width:621px),(max-height:430px){.touch .hud+.hud .meter{left:204px;right:auto;top:auto;bottom:8px}.touch .hud+.hud .pips{left:204px;right:auto;top:auto;bottom:34px}}
+@media(max-height:430px){.touch:not(.split) #feed{top:66px}.touch .warn{font-size:15px}.touch .hud+.hud .warn{bottom:62px}.touch .hud+.hud .lap{right:182px}.touch .hud+.hud .pos{font-size:40px}}
+@media(max-height:285px){.touch .map{width:60px;height:48px}.touch #feed div:nth-last-child(n+2){display:none}}
 #touch button{position:fixed;width:84px;height:84px;border-radius:50%;border:5px solid var(--ink);background:rgba(255,246,220,.72);display:grid;place-items:center;font-size:15px;touch-action:none}
 #touch .sm{width:66px;height:66px;font-size:13px}
 #touch #b-menu{width:42px;height:42px;padding:0;border-width:4px;border-radius:12px;top:12px;left:calc(50% - 89px)}@media(max-width:620px),(max-height:430px){#touch #b-menu{left:calc(50% - 80px)}}
