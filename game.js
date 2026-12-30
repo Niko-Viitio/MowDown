@@ -248,12 +248,12 @@ const ODDS = [ // [item, first, last]
   [4, 3, 22],   // gnome rocket
   [5, 24, 3],   // fertilizer
   [6, 2, 14],   // beehive
-  [7, 1, 11],   // monster mower
   [8, 6, 5],    // leaf blower
   [9, 7, 5]];   // hedge cloak
 const MOLE_ODDS = { 7: 8, 8: 13 }; // mole express: second-to-last and last only, and one at a time
-const RANK_ODDS = { 1: { 2: .5, 9: .5 }, 2: { 4: 3 } }; // by place: the leader hides behind a shield or cloak half as often, second place gets three times the gnome rockets
-function rollItem(k) { const p = (k.rank - 1) / 7, w = ODDS.map(([it, a, b]) => [it, lerp(a, b, p) * (RANK_ODDS[k.rank]?.[it] ?? 1)]); if (MOLE_ODDS[k.rank] && !G.moles.length) w.push([10, MOLE_ODDS[k.rank]]); let r = Math.random() * w.reduce((s, e) => s + e[1], 0); for (const [it, v] of w) if ((r -= v) < 0) return it; return 1; }
+const MEGA_ODDS = [0, 3, 9, 14, 14, 9, 5, 3]; // monster mower, first place to last: never for the leader, most often mid-pack
+const RANK_ODDS = { 1: { 2: .5, 9: 0 }, 2: { 4: 7.5 } }; // by place: the leader gets half the shields and no cloak, second place gets far more gnome rockets (about 1 roll in 3)
+function rollItem(k) { const p = (k.rank - 1) / 7, w = ODDS.map(([it, a, b]) => [it, lerp(a, b, p) * (RANK_ODDS[k.rank]?.[it] ?? 1)]); w.push([7, MEGA_ODDS[k.rank - 1] ?? 0]); if (MOLE_ODDS[k.rank] && !G.moles.length) w.push([10, MOLE_ODDS[k.rank]]); let r = Math.random() * w.reduce((s, e) => s + e[1], 0); for (const [it, v] of w) if ((r -= v) < 0) return it; return 1; }
 
 // ---- driving
 function physics(k, I, dt) {
