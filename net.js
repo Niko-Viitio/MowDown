@@ -19,7 +19,7 @@ const Net = (() => {
   }
   // Full mesh. PeerJS only introduces players to each other; game traffic goes browser to browser.
   // To use your own signalling server, set window.MOWDOWN_PEER = { host, port, path, secure } before this script.
-  const PRE = "mowdown-v8-";
+  const PRE = "mowdown-v9-";
   const loadPeer = () => new Promise((ok, no) => { if (window.Peer) return ok(); const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"; s.onload = ok; s.onerror = no; document.head.append(s); });
   class P2PLink {
     static open(code, create) { return new Promise((ok, no) => {
