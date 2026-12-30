@@ -1,5 +1,7 @@
 // Each level is a closed spline; everything on it is addressed as (s = distance index, lat = sideways offset).
 const CUT = 1000; // sideways offset that marks the hidden shortcut
+// banked bends: bk is the slope across the road (positive: the right side is the high one). The inner edge stays put, the outer edge rises
+const tilt = (q, l) => q.bk ? q.bk * clamp(l, -q.hw, q.hw) + Math.abs(q.bk) * q.hw : 0;
 const EXT = 1.3; // every track is drawn at this multiple of its sketch: longer straights, wider bends
 function makeTrack(D) {
   const C = D.C;
@@ -12,7 +14,7 @@ function makeTrack(D) {
   const N = Math.round(len / STEP), P = []; let j = 0;
   for (let i = 0; i < N; i++) { const d = i * len / N; while (fine[j + 1].d < d) j++; const a = fine[j], b = fine[j + 1], f = (d - a.d) / (b.d - a.d); const o = {}; for (const k in a) o[k] = lerp(a[k], b[k], f); P.push(o); }
   const W = i => ((i % N) + N) % N;
-  for (let i = 0; i < N; i++) { const a = P[W(i - 1)], b = P[W(i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z), p = P[i]; p.tx = (b.x - a.x) / l; p.tz = (b.z - a.z) / l; p.rx = -p.tz; p.rz = p.tx; p.surf = D.surf; p.wall = D.wall; p.ic = p.iw = p.lL = p.lR = 0; }
+  for (let i = 0; i < N; i++) { const a = P[W(i - 1)], b = P[W(i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z), p = P[i]; p.tx = (b.x - a.x) / l; p.tz = (b.z - a.z) / l; p.rx = -p.tz; p.rz = p.tx; p.surf = D.surf; p.wall = D.wall; p.ic = p.iw = p.lL = p.lR = p.bk = 0; }
   const iu = u => { let b = 0; while (b < N - 1 && P[b].u < u) b++; return b; };
   const range = (a, b, f) => { for (let i = iu(a); i !== iu(b); i = W(i + 1)) f(P[i], i); };
   // ramps: rise over `l` samples to height h, then drop. `gap` samples of missing road follow the first one.
@@ -22,7 +24,7 @@ function makeTrack(D) {
   const kick = (u, lat, w, l, h) => kicks.push({ s: iu(u), lat, w, l, h });
   const secrets = [], cutOf = (s, lat) => lat > 500 ? secrets.find(c => ((s - c.s0) % N + N) % N <= c.len) : undefined;
   const cutQ = (c, d) => { d = clamp(d, 0, c.n); const i = Math.min(c.n - 1, Math.floor(d)), f = d - i, a = c.P[i], b = c.P[i + 1], rx = lerp(a.rx, b.rx, f), rz = lerp(a.rz, b.rz, f); return { x: lerp(a.x, b.x, f) - rx * CUT, z: lerp(a.z, b.z, f) - rz * CUT, y: lerp(a.y, b.y, f), tx: lerp(a.tx, b.tx, f), tz: lerp(a.tz, b.tz, f), rx, rz, hw: lerp(a.hw, b.hw, f), sl: .4, sr: .4, ic: 0, lL: 0, lR: 0, gap: a.gap, c0: CUT, cut: c, d, m: c.m, s: (((c.s0 + d * c.m) % N) + N) % N }; };
-  const at = (s, lat) => { const cu = cutOf(s, lat); if (cu) return cutQ(cu, (((s - cu.s0) % N + N) % N) / cu.m); const i = Math.floor(s), f = s - i, a = P[W(i)], b = P[W(i + 1)]; return { x: lerp(a.x, b.x, f), z: lerp(a.z, b.z, f), y: lerp(a.y, b.y, f), tx: lerp(a.tx, b.tx, f), tz: lerp(a.tz, b.tz, f), rx: lerp(a.rx, b.rx, f), rz: lerp(a.rz, b.rz, f), hw: lerp(a.hw, b.hw, f), sl: lerp(a.sl, b.sl, f), sr: lerp(a.sr, b.sr, f), ic: a.ic, lL: lerp(a.lL, b.lL, f), lR: lerp(a.lR, b.lR, f), gap: a.gap, s: ((s % N) + N) % N }; };
+  const at = (s, lat) => { const cu = cutOf(s, lat); if (cu) return cutQ(cu, (((s - cu.s0) % N + N) % N) / cu.m); const i = Math.floor(s), f = s - i, a = P[W(i)], b = P[W(i + 1)]; return { x: lerp(a.x, b.x, f), z: lerp(a.z, b.z, f), y: lerp(a.y, b.y, f), tx: lerp(a.tx, b.tx, f), tz: lerp(a.tz, b.tz, f), rx: lerp(a.rx, b.rx, f), rz: lerp(a.rz, b.rz, f), hw: lerp(a.hw, b.hw, f), sl: lerp(a.sl, b.sl, f), sr: lerp(a.sr, b.sr, f), ic: a.ic, lL: lerp(a.lL, b.lL, f), lR: lerp(a.lR, b.lR, f), bk: lerp(a.bk, b.bk, f), gap: a.gap, s: ((s % N) + N) % N }; };
   const project = (x, z, hint, lat) => { const cu = cutOf(hint, lat); if (cu) { const h = Math.round((((hint - cu.s0) % N + N) % N) / cu.m); let b = 1e9, d = 0; for (let i = Math.max(0, h - 10); i <= Math.min(cu.n, h + 10); i++) { const p = cu.P[i], v = (x - p.x) ** 2 + (z - p.z) ** 2; if (v < b) { b = v; d = i; } } let q; for (let k = 0; k < 3; k++) { q = cutQ(cu, d); d = clamp(d + clamp(((x - q.x - q.rx * CUT) * q.tx + (z - q.z - q.rz * CUT) * q.tz) / STEP, -1, 1), 0, cu.n); } q = cutQ(cu, d); return { s: q.s, lat: (x - q.x) * q.rx + (z - q.z) * q.rz, q }; }
     let b = 1e9, bi = 0; const go = i => { const p = P[W(i)], d = (x - p.x) ** 2 + (z - p.z) ** 2; if (d < b) { b = d; bi = W(i); } };
     if (hint == null) for (let i = 0; i < N; i++) go(i); else for (let i = -10; i <= 10; i++) go(Math.floor(hint) + i);
@@ -35,8 +37,8 @@ function makeTrack(D) {
   const push = (s, lat, m) => { if (lat > 500) { const c = cutOf(s, lat); if (!c) return secrets[0] ? secrets[0].out : 0; const w = at(s, lat).hw + .4 - Math.min(m, 1); return clamp(lat, CUT - w, CUT + w); } const i = isleAt(s); if (!i) return lat; let w = isleW(i, ((s - i.s) % N + N) % N); w += m * Math.min(1, w / 1.2); const d = lat - i.c; return Math.abs(d) < w ? i.c + (d < 0 ? -w : w) : lat; };
   const wetAt = (s, lat) => wets.some(w => ((s - w.s) % N + N) % N < w.n && Math.abs(lat - w.lat) < w.w);
   const sandAt = (s, lat) => sand.some(w => { const d = ((s - w.s) % N + N) % N; return d < w.n && Math.abs(lat - w.lat) < w.w * Math.sqrt(Math.sin(d / w.n * Math.PI)); });
-  const height = (q, lat) => q.gap ? O.waterY - 6 : q.c0 ? q.y : q.y + (lat < q.ic ? q.lL : q.lR) + Math.max(0, Math.abs(lat) - q.hw) * .07 + kickAt(q.s, lat);
-  const pt = (s, lat, up = 0) => { const q = at(s, lat); if (q.c0) return [q.x + q.rx * lat, q.y + up, q.z + q.rz * lat]; return [q.x + q.rx * lat, q.y + (lat < q.ic ? q.lL : q.lR) + Math.max(0, Math.abs(lat) - q.hw) * .07 + up, q.z + q.rz * lat]; };
+  const height = (q, lat) => q.gap ? O.waterY - 6 : q.c0 ? q.y : q.y + (lat < q.ic ? q.lL : q.lR) + tilt(q, lat) + Math.max(0, Math.abs(lat) - q.hw) * .07 + kickAt(q.s, lat);
+  const pt = (s, lat, up = 0) => { const q = at(s, lat); if (q.c0) return [q.x + q.rx * lat, q.y + up, q.z + q.rz * lat]; return [q.x + q.rx * lat, q.y + (lat < q.ic ? q.lL : q.lR) + tilt(q, lat) + Math.max(0, Math.abs(lat) - q.hw) * .07 + up, q.z + q.rz * lat]; };
 
   const pads = all("pads").map(([u, lat]) => ({ s: iu(u), lat })), wets = (D.wet || []).map(([u, lat, w, n, own]) => ({ s: iu(u), lat, w, n: Math.round(n * EXT), own })), sand = (D.sand || []).map(([u, lat, w, n]) => ({ s: iu(u), lat, w, n: Math.round(n * EXT) })), mills = (D.mills || []).map(([u, v, ph]) => { const [hub, sail] = D.mill || [10, 11.7]; return { s: iu(u), v, ph, hub, sail, h: hub - 1.2, max: Math.acos((hub - 1.2) / sail) }; }), shrooms = (D.shrooms || []).map(([u, lat, r = 1.5]) => ({ s: iu(u), lat, r, sq: 0 })), bales = all("bales").map(([u, A, v, ph]) => ({ s: iu(u), A, v, ph })), crates = [], clovers = [];
   for (const c of all("crates")) { const [u, L] = Array.isArray(c) ? c : [c, [-6, -3, 0, 3, 6]]; for (const l of L) crates.push({ s: iu(u), lat: l, t: 0 }); }
@@ -65,7 +67,7 @@ function makeTrack(D) {
     if (c.smash) for (let i = 0; i < 4; i++) clovers.push({ s: a - 13 + i * 3, lat: sd * (2.5 + i * 1.9), t: 0 }); else for (const [d, l] of [[7, .4], [10, 1.6]]) { const s = kk.s + kk.l + d, p = P[W(s)]; clovers.push({ s, lat: sd * (c.lat + l), t: 0, y: p.y + 6.1 }); } // the only clue
     for (const f of [.3, .72]) for (let i = 0; i < 4; i++) clovers.push({ s: a + (n * f + i * 2) * len / n, lat: CUT, t: 0 }); for (const l of [-2.2, 0, 2.2]) crates.push({ s: a + len * .52, lat: CUT + l, t: 0 }); }
   O.waterY = D.waterY ?? P[gaps[0].s].y - 9;
-  if (D.hoops) { for (const g of gaps) flight(g.s, 0, P[W(g.s - 1)].y + .5, .3, [g.n * STEP * .55, 6.6], 4); for (const k of kicks) flight(k.s + k.l, k.lat, at(k.s + k.l).y + k.h, 1.4 * k.h / (k.l * STEP), [9, 4.4], 3); }
+  bankBends(O); if (D.hoops) { for (const g of gaps) flight(g.s, 0, P[W(g.s - 1)].y + .5, .3, [g.n * STEP * .55, 6.6], 4); for (const k of kicks) flight(k.s + k.l, k.lat, at(k.s + k.l).y + tilt(at(k.s + k.l), k.lat) + k.h, 1.4 * k.h / (k.l * STEP), [9, 4.4], 3); }
   return O;
 }
 
@@ -83,6 +85,17 @@ function beachIsles({ T, S, b, r }) {
     for (const d of [5, is.n - 5]) { const [a, h, e] = is.top(d, 0), s = .85; for (let i = 0; i < 5; i++) S.cyl(.34 - i * .03, .42 - i * .03, 1.5, 6, i & 1 ? 0xb07a48 : 0x9a6638, [a + i * i * .07, h + .7 + i * 1.4, e]); for (let i = 0; i < 7; i++) { const t = i / 7 * TAU, C = Math.cos(t), D = Math.sin(t), top = [a + 1.4, h + 7.2, e], at = (l, u, k) => [top[0] + C * l * s - D * k, top[1] + u, top[2] + D * l * s + C * k], g1 = [.3, .7, .26], g2 = [.4, .86, .32], O = [[0, 0], [0, 0], [0, 0], [0, 0]]; b("white2").quad(at(0, 0, .3), at(0, 0, -.3), at(2.2, .6, -.8), at(2.2, .6, .8), g1, g1, g2, g2, ...O); b("white2").quad(at(2.2, .6, .8), at(2.2, .6, -.8), at(4.4, -1.1, -.1), at(4.4, -1.1, .1), g2, g2, g1, g1, ...O); } } });
 }
 
+// Pick the longest bends with nothing else going on and lean them towards the inside, up to five a level.
+const BANK = .32;
+function bankBends(T) {
+  const { P, N, W, D } = T, no = new Uint8Array(N), bar = (s, a, b) => { for (let i = -a; i <= b; i++) no[W(Math.round(s) + i)] = 1; };
+  bar(0, 26, 22); for (const g of T.gaps) bar(g.s, 14, g.n + 22); for (const i of T.isles) bar(i.s, 6, i.n + 6); for (const c of T.secrets) { bar(c.kick.s, 8, 14); bar(c.s0, 20, 10); bar(c.s1, 14, 16); } if (D.log) { const a = T.iu(D.log[0]); bar(a, 8, T.iu(D.log[1]) - a + 8); }
+  for (const h of [...T.necks, ...(T.tyre ? [T.tyre] : [])]) bar(h.s, 16, 8); for (const h of [...T.mills, ...T.diggers, ...T.hands]) bar(h.s, 6, 6); for (const w of T.surge) bar(w.s, 4, SURGE_N + 4); if (T.geyser) bar(T.geyser.s, 20, 30); if (T.flush) bar(T.flush.s0, 4, T.flush.s1 - T.flush.s0 + 4); for (const u of D.gates || []) bar(T.iu(u), 5, 5);
+  P.forEach((p, i) => { if (p.sp || p.hw > 10.6 || p.base !== undefined || p.trench || p.under || p.tH || p.apron || p.ribs || p.bare || p.stilt) no[i] = 1; });
+  const turn = P.map((p, i) => { const a = P[W(i - 5)], b = P[W(i + 5)]; return (b.tx * a.rx + b.tz * a.rz) / 10; }), runs = []; // turning per step, positive to the right
+  for (let i = 0; i < N; i++) { const g = Math.sign(turn[i]), ok = j => !no[j] && turn[j] * g > .016; if (!ok(i) || ok(W(i - 1))) continue; let n = 0, sum = 0; while (n < N && ok(W(i + n))) sum += Math.abs(turn[W(i + n++)]); if (n >= 20 && sum > .5) runs.push({ s: i, n, sum, g }); }
+  T.banks = runs.sort((a, b) => b.sum - a.sum).slice(0, 5); for (const r of T.banks) { const k = BANK * Math.min(1, r.sum / r.n / .03), e = Math.min(14, r.n / 2); for (let j = 0; j <= r.n; j++) P[W(r.s + j)].bk = -r.g * k * smooth(0, e, Math.min(j, r.n - j)); }
+}
 const LANE = 10.5; // full width of each road in a fork
 const LEVELS = [
   { name: "Clover Hollow", more: { pads: [[3.6, 2], [13.6, 0], [26.9, -2]], crates: [4.4, 21.6, 26.4], clovers: [[1.5, 3, 5, 0], [8.0, 3, 5, 0], [23.0, -4, 4, 0]], kicks: [[1.3, 4.2, 3, 5, 2.3], [13.3, -3.5, 3, 5, 2.3], [28.4, 3.5, 3, 5, 2.3]] }, tag: "Popping moles, a swinging tyre and a hollow log", secret: { side: 1, ramp: 6.06, lat: 5.2, from: 6.36, to: 9.34, in: .5, bend: [60, 60] }, burrows: [[2.9], [7.75], [14.15], [19.85], [25.6]], tyre: 11.1, theme: "garden", surf: "dirt", wall: "hedge", ground: "grass", creek: true, bank: "dirt", log: [9.75, 10.85], grid: [-420, -470, 66, 56],
@@ -273,7 +286,7 @@ function buildWorld(scene, T) {
   const v3 = (p, lat, y) => [p.x + p.rx * lat, y, p.z + p.rz * lat];
   const strip = (mat, i, la, ya, lb, yb, ca, cb, ua, ub, vs) => { // la is left of lb, facing up/towards
     const p = P[i], q = P[W(i + 1)]; b(mat).quad(v3(p, la(p), ya(p)), v3(p, lb(p), yb(p)), v3(q, lb(q), yb(q)), v3(q, la(q), ya(q)), ca(i), cb(i), cb(i + 1), ca(i + 1), [ua(p), i * vs], [ub(p), i * vs], [ub(q), (i + 1) * vs], [ua(q), (i + 1) * vs]); };
-  const shy = (p, l) => p.y + (l < p.ic ? p.lL : p.lR) + Math.max(0, Math.abs(l) - p.hw) * .07;
+  const shy = (p, l) => p.y + (l < p.ic ? p.lL : p.lR) + tilt(p, l) + Math.max(0, Math.abs(l) - p.hw) * .07;
   const nz = (i, k) => .88 + noise2((i % N) * .13 + k * 7, k * 3.3) * .24;
   for (let i = 0; i < N; i++) {
     const p = P[i];
@@ -282,7 +295,7 @@ function buildWorld(scene, T) {
       continue;
     }
     const lanes = p.sp ? [[q => -q.hw, q => q.ic - q.iw, 0], [q => q.ic + q.iw, q => q.hw, 1]] : [[q => -q.hw, q => q.hw, 0]], RD = p.sp ? 3 : 5; // a split road is two strips
-    for (const [L, H, w] of lanes) for (let k = 0; k < RD; k++) { const a = q => lerp(L(q), H(q), k / RD), c = q => lerp(L(q), H(q), (k + 1) / RD), y = q => q.y + (p.sp ? w ? q.lR : q.lL : 0); strip(p.sp && p.sf ? p.sf[w] : p.surf, i, a, y, c, y, j => g(nz(j, k + w * 3) * (k === 0 ? .8 : 1)), j => g(nz(j, k + 1 + w * 3) * (k === RD - 1 ? .8 : 1)), q => a(q) / 6, q => c(q) / 6, .33); }
+    for (const [L, H, w] of lanes) for (let k = 0; k < RD; k++) { const a = q => lerp(L(q), H(q), k / RD), c = q => lerp(L(q), H(q), (k + 1) / RD), y = q => q.y + (p.sp ? w ? q.lR : q.lL : 0); strip(p.sp && p.sf ? p.sf[w] : p.surf, i, a, q => y(q) + tilt(q, a(q)), c, q => y(q) + tilt(q, c(q)), j => g(nz(j, k + w * 3) * (k === 0 ? .8 : 1)), j => g(nz(j, k + 1 + w * 3) * (k === RD - 1 ? .8 : 1)), q => a(q) / 6, q => c(q) / 6, .33); }
     for (const sd of [-1, 1]) {
       const lim = q => sd * (q.hw + (sd < 0 ? q.sl : q.sr)), ed = q => sd * q.hw, y = l => q => shy(q, l(q));
       const S = (mat, l1, y1, l2, y2, c1, c2, u1, u2, vs) => sd > 0 ? strip(mat, i, l1, y1, l2, y2, c1, c2, u1, u2, vs) : strip(mat, i, l2, y2, l1, y1, c2, c1, u2, u1, vs);
@@ -298,10 +311,10 @@ function buildWorld(scene, T) {
       const lo = () => g(wall === "hedge" ? .62 : .85), hi = j => g(1.04 * nz(j, 15));
       if (p.open !== sd) V(wm, lim, y(lim), top, lo, hi); if (wall === "cornwall") V(wm, q => lim(q) + sd * 1.5, y(lim), q => top(q) + .3, lo, hi);
       if (p.apron) S(D.ground, q => lim(q) + sd * 13, q => q.y - 2.4, q => lim(q) + sd * 31, () => -2.45, () => g(.86), () => g(.86), () => 0, () => sd * 3.6, .4);
-      if (thick && p.open !== sd) { S(D.cap || wm, lim, top, out, top, hi, hi, () => 0, () => .7, .3); V(wm, out, q => shy(q, lim(q)) - .6, top, lo, hi, true); }
-      if (p.pier) { V("plank", q => lim(q) + sd * .1, q => q.y - 1.6, top, lo, hi, true); if (p.stilt) { if (i % 7 === 0 && p.y > 2) b("white").cyl(.7, .7, p.y + 4, 7, 0xffcf3a, v3(p, lim(p) + sd * .5, p.y - 1 - (p.y + 4) / 2)); } else if (i % 7 === 0) b("white").cyl(.45, .5, 14, 6, 0x8a5a38, v3(p, lim(p) + sd * .3, p.y - 5.6)); continue; }
+      if (thick && p.open !== sd) { S(D.cap || wm, lim, top, out, top, hi, hi, () => 0, () => .7, .3); V(wm, out, q => q.bk ? q.y - 1.2 : shy(q, lim(q)) - .6, top, lo, hi, true); }
+      if (p.pier) { V("plank", q => lim(q) + sd * .1, q => shy(q, lim(q)) - 1.6, top, lo, hi, true); if (p.stilt) { if (i % 7 === 0 && p.y > 2) b("white").cyl(.7, .7, p.y + 4, 7, 0xffcf3a, v3(p, lim(p) + sd * .5, p.y - 1 - (p.y + 4) / 2)); } else if (i % 7 === 0) b("white").cyl(.45, .5, 14, 6, 0x8a5a38, v3(p, lim(p) + sd * .3, p.y - 5.6)); continue; }
       if (p.trench) { const e = n => q => lim(q) + sd * n, k = g(.86); V(wm, e(.7), () => -2.5, top, lo, hi, true); S(wm, lim, top, e(.7), top, hi, hi, () => 0, () => .3, .3); S(D.ground, e(.7), () => -.2, e(13), () => -2.4, () => k, () => k, q => lim(q) / 5, q => (lim(q) + sd * 13) / 5, .4); S(D.ground, e(13), () => -2.4, e(31), () => -2.45, () => k, () => k, () => 0, () => sd * 3.6, .4); } // the cutting, seen from the street
-      if (!p.bare) S(D.ground, lim, q => shy(q, lim(q)) - .02, far, q => q.y - 2.4, c2, j => g(.8 * nz(j, 20)), q => lim(q) / 5, q => far(q) / 5, .4);
+      if (!p.bare) if (p.bk * sd > .02 || P[W(i + 1)].bk * sd > .02) { const st = q => lim(q) + sd * (thick ? 2.1 : .4), hi = q => shy(q, lim(q)) - .02, mid = q => lim(q) + sd * (2.4 + tilt(q, lim(q)) * .9), lo = q => q.y - .9; S(D.ground, lim, hi, st, hi, c2, c2, q => lim(q) / 5, q => st(q) / 5, .4); S(D.ground, st, hi, mid, lo, c2, j => g(.86 * nz(j, 20)), q => st(q) / 5, q => mid(q) / 5 + sd * .7, .4); S(D.ground, mid, lo, far, q => q.y - 2.4, j => g(.86 * nz(j, 20)), j => g(.8 * nz(j, 20)), q => mid(q) / 5, q => far(q) / 5, .4); } else S(D.ground, lim, q => shy(q, lim(q)) - .02, far, q => q.y - 2.4, c2, j => g(.8 * nz(j, 20)), q => lim(q) / 5, q => far(q) / 5, .4);
     }
   }
   // creek banks
