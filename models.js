@@ -39,15 +39,16 @@ function makeKart(ci) {
   for (const x of [-1, 1]) g.ball(.15, 0xfff4b0, [x * .4, 1.12, 1.44], [1, 1, .7], [6, 5]);
   g.box(.2, .03, 1.0, 0xffffff, [0, 1.3, .9], [.02, 0, 0]);
   let pipes; // where the smoke comes out: [x, y, z]
+  const LEAN = .375, stack = (x, y, z, a, b, h, hex, up, n = 8) => g.cyl(a, b, h, n, hex, [x + Math.sin(LEAN) * up, y + Math.cos(LEAN) * up, z], [0, 0, -LEAN]), tip = (x, y, z, up) => [x + Math.sin(LEAN) * up, y + Math.cos(LEAN) * up, z]; // front stacks lean out to the left, clear of the driver's head
   if (fast) { // two fat exhausts sweeping up behind the seat, and a wing over them
     pipes = [[-.5, 1.62, -2.02], [.5, 1.62, -2.02]]; g.box(1.05, .5, .62, D, [0, 1.0, -1.3], 0, [.86, .86]); g.box(.7, .16, .5, L, [0, 1.3, -1.3]);
     for (const x of [-1, 1]) { g.ball(.2, 0xaeb4be, [x * .46, 1.12, -1.3], [1, 1, 1], [7, 5]); g.cyl(.15, .15, .55, 8, 0xaeb4be, [x * .48, 1.2, -1.5], [-1.1, 0, 0]); g.cyl(.24, .17, .52, 9, L, [x * .5, 1.45, -1.83], [-.95, 0, 0]); g.cyl(.17, .17, .04, 9, 0x1c1a22, [x * .5, 1.61, -2.05], [-.95, 0, 0]); g.box(.12, .95, .24, k, [x * .3, 1.72, -1.28], [-.16, 0, 0]); }
     g.box(2.05, .13, .66, k, [0, 2.2, -1.42], [.14, 0, 0]); for (const x of [-1, 1]) g.box(.1, .46, .82, k, [x * 1.04, 2.2, -1.42]); g.box(1.9, .05, .12, 0xffffff, [0, 2.24, -1.72], [.14, 0, 0]);
   } else if (nimble) { // a tall stack, a roll bar, and the front suspension on show
-    pipes = [[.5, 2.3, .72]]; g.cyl(.1, .1, 1.05, 8, L, [.5, 1.65, .72]); g.cyl(.15, .15, .2, 8, D, [.5, 2.16, .72]); g.cyl(.18, .18, .07, 8, D, [.5, 2.26, .72]);
+    pipes = [tip(.42, 1.12, .72, 1.18)]; stack(.42, 1.12, .72, .1, .1, 1.05, L, .53); stack(.42, 1.12, .72, .15, .15, .2, D, 1.04); stack(.42, 1.12, .72, .18, .18, .07, D, 1.14);
     for (const x of [-1, 1]) { g.cyl(.075, .075, 1.05, 6, Y, [x * .56, 1.5, -1.12]); g.ball(.09, Y, [x * .5, 2.05, -1.12], [1, 1, 1], [6, 5]); g.cyl(.06, .06, .8, 6, Y, [x * .56, 1.35, -1.42], [.65, 0, 0]); } g.cyl(.075, .075, 1.02, 6, Y, [0, 2.06, -1.12], [0, 0, Math.PI / 2]);
     g.cyl(.075, .075, 1.5, 6, Y, [0, .38, 1.2], [0, 0, Math.PI / 2]); for (const x of [-1, 1]) { g.cyl(.1, .1, .26, 7, 0x8a919e, [x * .56, .38, 1.2], [0, 0, Math.PI / 2]); g.cyl(.05, .05, .62, 5, 0x8a919e, [x * .6, .72, 1.08], [0, 0, x * .3]); for (let i = 0; i < 4; i++) g.add(new THREE.TorusGeometry(.115, .035, 4, 8), Y, [x * (.66 - i * .035), .54 + i * .12, 1.08], [Math.PI / 2, x * .3, 0], [1, 1, 1], .1); }
-  } else { pipes = [[.42, 2, .62]]; g.cyl(.08, .08, .8, 6, L, [.42, 1.5, .62]); g.cyl(.12, .09, .16, 6, D, [.42, 1.92, .62]); } // exhaust
+  } else { pipes = [tip(.4, 1.12, .62, 1.06)]; stack(.4, 1.12, .62, .08, .08, .95, L, .47, 6); stack(.4, 1.12, .62, .12, .09, .16, D, .98, 6); } // exhaust
   g.box(.9, .16, .72, D, [0, .92, -.5]); g.box(.9, .66, .16, D, [0, 1.26, -.88], [-.15, 0, 0]);
   for (const x of [-1, 1]) g.box(.42, .14, .95, k, [x * .82, 1.0, -.72], 0, [1, .8]); // fenders
   g.cyl(.05, .05, .7, 5, D, [0, 1.25, .3], [-.6, 0, 0]); g.add(new THREE.TorusGeometry(.26, .06, 5, 9), D, [0, 1.52, .1], [1.0, 0, 0]);
