@@ -32,7 +32,7 @@ function mkKart(i, slot, g = i) { // g: place on the starting grid, 0 at the fro
     drift: 0, meter: 0, chain: 0, slideKey: "", boost: 0, shield: 0, ju: false, inv: 0, st: 0, stT: 0, item: 0, roll: 0, clov: 0, kos: 0, fin: 0, steer: 0, cutT: 0, px: 0, pz: 0, vis: 0, pitch: 0, rollA: 0, squash: 0, pa: false, pb: false, pi: false, lane: (i % 3 - 1) * 3, trick: 0, trT: 0, trN: 0, aiT: 2 + Math.random() * 3, aiB: 3, hopCd: 6 + Math.random() * 3, stompCd: 0, bees: 0, beeHop: 0, beeJu: 0, beeBy: -1, big: 0, bigS: 0, cloak: 0, sqT: 0, rev: 0, soak: 0, bolt: 0, net: null, I: { steer: 0 }, flags: 0, rank: i + 1, lastLap: 0 };
 }
 // underground it is dark, close and dry; each camera fades between the two moods by its own height
-function mood(c, y) { const D = T.D; if (!D.deep) return; const w = smooth(-5, -13, y); c.und = c.und === undefined ? w : lerp(c.und, w, .09); const u = c.und, a = D.mood, e = D.deep; U.uFog.value.set(D.fog).lerp(new THREE.Color(e.fog), u); U.uMood.value.set(...a.map((v, i) => lerp(v, e.mood[i], u))); U.uFogR.value.set(lerp(D.fogR[0], e.fogR[0], u), lerp(D.fogR[1], e.fogR[1], u)); if (world.wx) world.wx.visible = u < .4; }
+function mood(c, y) { const D = T.D; if (!D.deep) return; const w = smooth(...(D.deep.y || [-5, -13]), y); c.und = c.und === undefined ? w : lerp(c.und, w, .09); const u = c.und, a = D.mood, e = D.deep; U.uFog.value.set(D.fog).lerp(new THREE.Color(e.fog), u); U.uMood.value.set(...a.map((v, i) => lerp(v, e.mood[i], u))); U.uFogR.value.set(lerp(D.fogR[0], e.fogR[0], u), lerp(D.fogR[1], e.fogR[1], u)); if (world.wx) world.wx.visible = u < .4; }
 const statOf = k => TYPES[CHARS[k.ch].type];
 function clearRace() { G.storm = G.zap = 0; for (const k of G.karts) { scene.remove(k.m.G, k.m.sh); if (k.cloudM) scene.remove(k.cloudM); if (k.boltM) scene.remove(k.boltM); } for (const r of G.rockets) scene.remove(r.m); for (const r of G.rakes) scene.remove(r.m); for (const p of G.patches) dropPatch(p); for (const h of G.hives) scene.remove(h.m, h.sw); for (const m of G.moles) scene.remove(m.m); G.moles = []; G.rex = null; if (world?.rex) world.rex.visible = false; for (const f of G.fx) scene.remove(f.m); G.patches = []; G.hives = []; G.karts = []; G.rockets = []; G.rakes = []; G.fx = []; }
 function startRace(hs, attract) {
@@ -326,6 +326,7 @@ function physics(k, I, dt) {
 
   // hop assist: a small tug towards a rival you are leaping at
   if (k.hop && !k.ground && k.airT > .08) { const o = stompTarget(k); if (o) { const dx = o.x - k.x, dz = o.z - k.z, d = Math.hypot(dx, dz) || 1, v = Math.min(d / dt, 11); k.x += dx / d * v * dt; k.z += dz / d * v * dt; } }
+  if (k.jump?.x1 && !k.ground && !k.st && (k.jumpB || k.boost > 0) && k.steer * k.jump.side > -.5) { const p = k.jump.P[k.jump.g0], a = clamp(wrapA(Math.atan2(p.x - k.x, p.z - k.z) - k.mv), -.6 * dt, .6 * dt); k.mv += a; k.yaw += a; } // and one towards the mouth of the cave, unless you steer away from it
   k.x += (Math.sin(k.mv) * k.sp + k.px) * dt; k.z += (Math.cos(k.mv) * k.sp + k.pz) * dt; k.px *= Math.exp(-5 * dt); k.pz *= Math.exp(-5 * dt);
 
   let pr = T.project(k.x, k.z, k.s, k.lat); const c = pr.q.cut;
@@ -346,10 +347,10 @@ function physics(k, I, dt) {
   // ground and air
   const g = T.height(k.q, k.lat);
   if (k.ground) { const v = clamp((g - k.y) / dt, -30, 14), yb = k.y + k.vyG * dt - .5 * GRAV * dt * dt; if ((yb > g + .05 && k.vyG > 2.2) || g < k.y - .7) { k.ground = false; k.hop = false; k.airT = 0; k.vy = Math.max(k.vyG, 0); offRamp(k); } else { k.y = g; k.vyG = lerp(k.vyG, v, 1 - Math.exp(-25 * dt)); } }
-  else { k.vy -= GRAV * dt; k.y += k.vy * dt; k.airT += dt;
+  else { k.vy -= GRAV * dt; k.y += k.vy * dt; k.airT += dt; if (caved(k.q) && k.y > g + CAVE_H - 3.8) { k.y = g + CAVE_H - 3.8; k.vy = Math.min(k.vy, 0); } // the cave has a roof
     if ((k.y < T.waterY + .3 || c0 && k.y < k.q.y - 6) && k.q.gap) { kill(k, -1, "water"); return; }
     if (k.y <= g && (k.airT > .1 || k.vy < 0)) { if (g - k.y > 1.8) { kill(k, -1, "water"); return; } k.y = g; k.ground = true; k.jump = null; k.vyG = 0; k.squash = clamp(-k.vy * .03, .1, .45); if (k.airT > .74 && !k.st) { boost(k, clamp(k.airT * .8, .5, 1.3) + k.trN * .5); if (loc && !k.trN) pop(k, "Big air!", .7); } k.trick = k.trN = 0; if (loc) Snd.land(); if (k.st === 2 && k.stT < 1) { k.vy = 6; k.ground = false; } else { k.vy = 0; k.hop = false; } } }
-  for (const p of T.pads) { const d = ((k.s - p.s) % LEN + LEN) % LEN; if (d < 3 && Math.abs(k.lat - p.lat) < 2.8 && k.ground && !k.st) { if (k.boost < .7) boost(k, 1.1 - k.boost); } }
+  for (const p of T.pads) { const d = ((k.s - p.s) % LEN + LEN) % LEN; if (d < 3 && Math.abs(k.lat - p.lat) < 2.8 && k.ground && !k.st) { if (k.boost < p.t - .4) boost(k, p.t - k.boost); } }
   if (!k.fin && k.prog >= G.laps * LEN && !G.attract) { k.fin = G.t; if (loc) { Snd.win(); pop(k, k.rank === 1 ? "You win!" : ord(k.rank) + " place!", 3, "#ffd21f"); } }
 }
 const TRICK = .5; // seconds per stunt
@@ -516,16 +517,17 @@ function fumes(dt) { seaside(dt); sandy(dt); swampy(dt); if (dt > 0 && T.stomps.
   if (T.flush) { const n = Math.floor((G.t + 2) / FLUSH), P = T.P[T.flush.s0]; if (n !== hornN) { if (hornN >= 0 && G.t > 5 && G.locals.some(k => Math.abs(gapS(k.s, (T.flush.s0 + T.flush.s1) / 2)) < 130)) Snd.horn(); hornN = n; } } }
 
 // ---- cameras
+function caveCam({ q, lat }, y) { const w = caveW(q) - 1.1, l = clamp(lat - CUT, -w, w); return [q.x + q.rx * (CUT + l), Math.min(y, q.y + caveTop(q, l) - .8), q.z + q.rz * (CUT + l)]; } // keeps a camera inside the ice cave
 function chase(cam, k, c, dt) {
   const f = 1 - Math.exp(-(k.st ? 2 : 6) * dt); if (c.yaw === undefined) { c.yaw = k.mv; c.y = k.y; c.fov = 64; } let tyaw = k.mv + (k.drift ? wrapA(k.yaw - k.mv) * .5 - k.drift * .1 : 0); if (k.fin) { c.orb = (c.orb || 0) + dt * .5; tyaw = k.mv + 2.4 + Math.sin(c.orb) * .5; } c.yaw += wrapA(tyaw - c.yaw) * f; c.y += (k.y - c.y) * (1 - Math.exp(-(k.ground ? 14 : 7) * dt)); c.fov += ((k.boost > 0 ? 78 : 66) - c.fov) * (1 - Math.exp(-6 * dt));
   const v = !k.fin && k.I?.r ? -1 : 1, s = Math.sin(c.yaw) * v, z = Math.cos(c.yaw) * v; /* looking behind: the same shot from the other side, cut to at once */ let D = 9.2; const bg = k.bigS || 0; D *= 1 + bg * .31; let x = k.x - s * D, w = k.z - z * D, y = c.y + 4.1 + bg * 1.36; const pr = T.project(x, w, k.s, k.lat); if (!pr.q.gap) y = Math.max(y, T.height(pr.q, pr.q.c0 ? pr.lat : clamp(pr.lat, -12, 12)) + 1.6);
-  cam.position.set(x, y, w); c.bk = (c.bk || 0) + ((k.q.c0 ? 0 : k.q.bk || 0) - (c.bk || 0)) * (1 - Math.exp(-5 * dt)); cam.up.set(-k.q.rx * c.bk * .4, 1, -k.q.rz * c.bk * .4); /* lean a little with the road */ cam.lookAt(k.x + s * 4, c.y + 1.5 + bg * .8, k.z + z * 4); cam.fov = c.fov * (G.locals.length > 1 ? .82 : cam.aspect < .8 ? 1.12 : 1); cam.updateProjectionMatrix();
+  if (caved(pr.q)) [x, y, w] = caveCam(pr, y); cam.position.set(x, y, w); c.bk = (c.bk || 0) + ((k.q.c0 ? 0 : k.q.bk || 0) - (c.bk || 0)) * (1 - Math.exp(-5 * dt)); cam.up.set(-k.q.rx * c.bk * .4, 1, -k.q.rz * c.bk * .4); /* lean a little with the road */ cam.lookAt(k.x + s * 4, c.y + 1.5 + bg * .8, k.z + z * 4); cam.fov = c.fov * (G.locals.length > 1 ? .82 : cam.aspect < .8 ? 1.12 : 1); cam.updateProjectionMatrix();
 }
 // behind the menu: follow the picked racer (player two's while they choose), from a new angle every seven seconds
 const reel = { ch: -1, t: 0 };
 function showreel(cam, t) { const ch = view === "split" ? Opt.char2 : Opt.char, k = G.karts.find(k => k.ch === ch) || G.karts[0]; if (!k) return; if (reel.ch !== ch) { reel.ch = ch; reel.t = t; } shoot(cam, k, t - reel.t, k.mv, $("v-" + view)); }
 // one moving shot of a racer, from a new angle every seven seconds, framed beside a panel
-function shoot(cam, k, t, mv, panel) { const n = Math.floor(t / 7), mode = n % 3, u = t % 7, W2 = innerWidth > 620; const a = mv + (mode === 0 ? 2.6 + u * .1 : mode === 1 ? -2.3 - u * .12 : Math.PI - .5), d = 9 + (mode === 2 ? 4 : 0); let sx = k.x - Math.sin(a) * d, sz = k.z - Math.cos(a) * d; if (k.y < -6) { const q = T.project(sx, sz, k.s), l = clamp(q.lat, -q.q.hw + 1, q.q.hw - 1); sx = q.q.x + q.q.rx * l; sz = q.q.z + q.q.rz * l; } cam.position.set(sx, k.y + 3 + mode, sz); // stay inside the tunnels
+function shoot(cam, k, t, mv, panel) { const n = Math.floor(t / 7), mode = n % 3, u = t % 7, W2 = innerWidth > 620; const a = mv + (mode === 0 ? 2.6 + u * .1 : mode === 1 ? -2.3 - u * .12 : Math.PI - .5), d = 9 + (mode === 2 ? 4 : 0); let sx = k.x - Math.sin(a) * d, sz = k.z - Math.cos(a) * d; if (k.y < -6 && !k.q.c0) { const q = T.project(sx, sz, k.s), l = clamp(q.lat, -q.q.hw + 1, q.q.hw - 1); sx = q.q.x + q.q.rx * l; sz = q.q.z + q.q.rz * l; } let sy = k.y + 3 + mode; if (caved(k.q)) { const q = T.project(sx, sz, k.s, k.lat); if (caved(q.q)) [sx, sy, sz] = caveCam(q, sy); } cam.position.set(sx, sy, sz); // stay inside the tunnels
    cam.lookAt(k.x, k.y + 1.2, k.z);
   { const c = cam.position, vx = k.x - c.x, vz = k.z - c.z, L = Math.hypot(vx, vz) || 1; for (const o of G.karts) { if (o === k) continue; const dx = o.x - c.x, dz = o.z - c.z, f = (dx * vx + dz * vz) / L; if (f > -2 && f < L - .5 && Math.abs(dx * vz - dz * vx) / L < 1.4 + 1.8 * f / L) o.m.G.visible = o.m.sh.visible = false; } } // nobody blocks the shot
   cam.fov = 60; if (W2) cam.rotateY(Math.atan(clamp(panel.getBoundingClientRect().right / innerWidth, 0, .8) * Math.tan(Math.PI / 6) * cam.aspect)); /* centred in the space beside the panel */ cam.updateProjectionMatrix(); }
