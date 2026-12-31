@@ -29,7 +29,7 @@ const isBot = k => !k.owner, mine = k => k.owner ? k.owner === me() : (S.host ||
 function mkKart(i, slot, g = i) { // g: place on the starting grid, 0 at the front
   const m = makeKart(slot[3]); scene.add(m.G, m.sh); const row = Math.floor(g / 2), s = LEN - 4 - row * 3.4 - (g & 1) * 1.6, lat = g & 1 ? 3.6 : -3.6, q = T.at(s);
   return { i, owner: slot[0], lp: slot[1], name: slot[2], ch: slot[3], m, x: q.x + q.rx * lat, z: q.z + q.rz * lat, y: q.y, yaw: Math.atan2(q.tx, q.tz), mv: Math.atan2(q.tx, q.tz), sp: 0, vy: 0, vyG: 0, s, lat, q, prog: s - LEN, ground: true, airT: 0, hop: false, armed: false,
-    drift: 0, meter: 0, chain: 0, slideKey: "", boost: 0, shield: 0, ju: false, inv: 0, st: 0, stT: 0, item: 0, roll: 0, clov: 0, kos: 0, fin: 0, steer: 0, cutT: 0, px: 0, pz: 0, vis: 0, pitch: 0, rollA: 0, squash: 0, pa: false, pb: false, pi: false, lane: (i % 3 - 1) * 3, trick: 0, trT: 0, trN: 0, aiT: 2 + Math.random() * 3, aiB: 3, hopCd: 6 + Math.random() * 3, stompCd: 0, bees: 0, beeHop: 0, beeJu: 0, beeBy: -1, big: 0, bigS: 0, cloak: 0, sqT: 0, gasT: 0, soak: 0, bolt: 0, net: null, I: { steer: 0 }, flags: 0, rank: i + 1, lastLap: 0 };
+    drift: 0, meter: 0, chain: 0, slideKey: "", boost: 0, shield: 0, ju: false, inv: 0, st: 0, stT: 0, item: 0, roll: 0, clov: 0, kos: 0, fin: 0, steer: 0, cutT: 0, px: 0, pz: 0, vis: 0, pitch: 0, rollA: 0, squash: 0, pa: false, pb: false, pi: false, lane: (i % 3 - 1) * 3, trick: 0, trT: 0, trN: 0, aiT: 2 + Math.random() * 3, aiB: 3, hopCd: 6 + Math.random() * 3, stompCd: 0, bees: 0, beeHop: 0, beeJu: 0, beeBy: -1, big: 0, bigS: 0, cloak: 0, sqT: 0, rev: 0, soak: 0, bolt: 0, net: null, I: { steer: 0 }, flags: 0, rank: i + 1, lastLap: 0 };
 }
 // underground it is dark, close and dry; each camera fades between the two moods by its own height
 function mood(c, y) { const D = T.D; if (!D.deep) return; const w = smooth(-5, -13, y); c.und = c.und === undefined ? w : lerp(c.und, w, .09); const u = c.und, a = D.mood, e = D.deep; U.uFog.value.set(D.fog).lerp(new THREE.Color(e.fog), u); U.uMood.value.set(...a.map((v, i) => lerp(v, e.mood[i], u))); U.uFogR.value.set(lerp(D.fogR[0], e.fogR[0], u), lerp(D.fogR[1], e.fogR[1], u)); if (world.wx) world.wx.visible = u < .4; }
@@ -282,12 +282,13 @@ const RANK_ODDS = { 1: { 2: .5, 9: 0 }, 2: { 4: 10.5 } }; // by place: the leade
 function rollItem(k) { const p = (k.rank - 1) / 7, w = ODDS.map(([it, a, b]) => [it, lerp(a, b, p) * (RANK_ODDS[k.rank]?.[it] ?? 1)]); w.push([7, MEGA_ODDS[k.rank - 1] ?? 0]); if (!(G.storm > 0)) w.push([11, STORM_ODDS[k.rank - 1] ?? 0]); if (MOLE_ODDS[k.rank] && !G.moles.length) w.push([10, MOLE_ODDS[k.rank]]); let r = Math.random() * w.reduce((s, e) => s + e[1], 0); for (const [it, v] of w) if ((r -= v) < 0) return it; return 1; }
 
 // ---- driving
+const REV = { up: 1.2, down: .9, a: .62, b: .84 }, revved = k => k.rev >= REV.a && k.rev <= REV.b; // the start boost: seconds to fill and to empty the bar on the grid, and its sweet spot
 function physics(k, I, dt) {
   if (k.gy > G.t) I = { ...I, gas: true, brake: false }; const live = G.t >= 0; k.inv = Math.max(0, k.inv - dt); k.shield = Math.max(0, k.shield - dt); k.cutT = Math.max(0, k.cutT - dt); k.stompCd = Math.max(0, k.stompCd - dt); k.stT += dt; const loc = G.locals.includes(k);
   if (k.st === 3) { if (k.stT > 2.1) respawn(k); return; }
   if (k.st === 1 && k.stT > 1.15 || k.st === 2 && k.stT > 1.7 && k.ground) { k.st = 0; k.inv = 1.3; }
-  const ctl = live && !k.st; if (!live) { k.gasT = I.gas ? k.gasT + dt : 0; k.pa = I.a; k.pb = I.b; k.pi = I.i; k.steer = I.steer; return; }
-  if (!k.launched) { k.launched = true; if (k.gasT > .1 && k.gasT < .75) { boost(k, 1); if (loc) pop(k, "Perfect start!", 1); } else if (G.t < 1) k.sp = 0; }
+  const ctl = live && !k.st; if (!live) { k.rev = clamp(k.rev + (I.gas ? dt / REV.up : -dt / REV.down), 0, 1); k.pa = I.a; k.pb = I.b; k.pi = I.i; k.steer = I.steer; return; }
+  if (!k.launched) { k.launched = true; if (revved(k)) { boost(k, 1); if (loc) pop(k, "Perfect start!", 1); } else if (G.t < 1) k.sp = 0; }
   const aP = ctl && I.a && !k.pa, bP = ctl && I.b && !k.pb, iP = ctl && I.i && !k.pi; k.pa = I.a; k.pb = I.b; k.pi = I.i;
   if (k.cloak > 0) { k.cloak -= dt; if (k.cloak <= 0) { k.cloak = 0; if (loc) Snd.cloak(false); } }
   if (k.big > 0) { k.big -= dt; if (k.big <= 0) { k.big = 0; k.inv = Math.max(k.inv, 1); if (loc) Snd.shrink(); } }
@@ -359,7 +360,7 @@ const ord = n => n + (["st", "nd", "rd"][n - 1] || "th");
 
 // bots, and finished players
 function bot(k, dt) {
-  const I = { steer: 0, gas: true, brake: false, a: false, b: false, i: false }; if (G.t < 0) { I.gas = G.t > -.5; return I; }
+  const I = { steer: 0, gas: true, brake: false, a: false, b: false, i: false }; if (G.t < 0) { I.gas = G.t > -REV.up * (REV.a + REV.b) / 2; return I; }
   const hum = G.locals.length || G.karts.some(o => o.owner) ? Math.max(...G.karts.filter(o => o.owner).map(o => o.prog)) : k.prog; k.aiK = [.86, .94, 1.0][G.diff] + clamp((hum - k.prog) / 700, -.09, .07) + (k.i * 37 % 8) * .006 - .02 + (1 - statOf(k).top) * .95; if (k.fin) k.aiK = .8;
   k.aiT -= dt; let lane = k.lane + Math.sin(G.t * .3 + k.i * 2) * 1.6; const ahead = o => ((o - k.s) % LEN + LEN) % LEN;
   if (!k.item && !k.roll) { let b = 24, bl = null; for (const c of T.crates) { const d = ahead(c.s); if (d > 2 && d < b + .1 && !c.t && (bl === null || Math.abs(c.lat - k.lat) < Math.abs(bl - k.lat))) { b = d; bl = c.lat; } } if (bl !== null) lane = bl; }
@@ -460,7 +461,7 @@ function readInput(n) {
   const two = G.locals.length > 1, m = two ? MAPS["p" + n] : MAPS.solo, h = k => m[k].some(c => keys.has(c)), I = { steer: (h("R") ? 1 : 0) - (h("L") ? 1 : 0), gas: h("U"), brake: h("D"), a: h("a"), b: h("b"), i: h("i"), r: h("r") };
   let pads = []; try { pads = [...(navigator.getGamepads?.() || [])].filter(Boolean); } catch {} const p = pads[two && pads.length < 2 ? (n === 1 ? 0 : 9) : n];
   if (p) { const B = i => p.buttons[i]?.pressed, x = p.axes[0] || 0; if (Math.abs(x) > .18) I.steer = x; if (B(14)) I.steer = -1; if (B(15)) I.steer = 1; I.gas ||= B(0) || B(7); I.brake ||= B(1) || B(6); I.a ||= B(5); I.b ||= B(4); I.i ||= B(2) || B(3); I.r ||= B(11); if (B(9) && !p._s) togglePause(); }
-  if (!$("touch").hidden && !n) { if (touch.L) I.steer = -1; if (touch.R) I.steer = 1; I.gas = !I.brake; I.a ||= !!touch.A; I.b ||= !!touch.B; I.i ||= !!touch.I; I.r ||= !!touch.V; }
+  if (!$("touch").hidden && !n) { if (touch.L) I.steer = -1; if (touch.R) I.steer = 1; I.gas = (G.t >= 0 || I.gas || !!touch.A) && !I.brake; /* the mower drives itself, but on the grid the hop button is the gas */ I.a ||= !!touch.A; I.b ||= !!touch.B; I.i ||= !!touch.I; I.r ||= !!touch.V; }
   return I;
 }
 
@@ -550,7 +551,7 @@ const ICON = ["", `<path d="M6 34h22l-4 12 26-24H32l6-14z" fill="#ff6a1e" stroke
   `<path d="M13 33c-8-1-9-12-1-14 0-8 10-12 15-7 6-6 17-2 17 6 8 1 9 13 1 15z" fill="#7d889e" stroke="#1d2433" stroke-width="4" stroke-linejoin="round"/><path d="m31 26-10 14h8l-5 13 15-18h-8l6-9z" fill="#ffe14a" stroke="#1d2433" stroke-width="3.4" stroke-linejoin="round"/><path d="m14 39-3 7m35-7-3 7" stroke="#5ab8f0" stroke-width="4.4" stroke-linecap="round"/>`].map(s => s && `<svg viewBox="0 0 56 56">${s}</svg>`);
 let huds = [];
 function buildHuds() {
-  $("huds").innerHTML = G.locals.map(() => `<div class="hud"><div class="list t o"></div><div class="item off"></div><div class="clov t o"></div><div class="lap t o"></div><div class="pos t o"></div><canvas class="map" width="260" height="208"></canvas><div class="pips t o"></div><div class="meter"><i></i></div><div class="msg t o"></div><div class="warn t o" hidden>Gnome incoming!</div><div class="ret t o" hidden>▼</div><div class="tags"></div></div>`).join("");
+  $("huds").innerHTML = G.locals.map(() => `<div class="hud"><div class="list t o"></div><div class="item off"></div><div class="clov t o"></div><div class="lap t o"></div><div class="pos t o"></div><canvas class="map" width="260" height="208"></canvas><div class="pips t o"></div><div class="meter"><i></i><b style="left:${REV.a * 100}%;width:${(REV.b - REV.a) * 100}%"></b></div><div class="msg t o"></div><div class="warn t o" hidden>Gnome incoming!</div><div class="ret t o" hidden>▼</div><div class="tags"></div></div>`).join("");
   huds = [...$("huds").children].map((el, i) => { const h = { el, k: G.locals[i], c: {} }; for (const n of ["list", "item", "clov", "lap", "pos", "map", "pips", "meter", "msg", "warn", "ret", "tags"]) h[n] = el.querySelector("." + n); return h; });
 }
 function pop(k, text, t = 1, col = "#fff") { const h = huds.find(h => h.k === k); if (!h) return; const s = document.createElement("span"); s.textContent = text; s.style.color = col; h.msg.replaceChildren(s); h.msgT = performance.now() + t * 1000; }
@@ -565,7 +566,7 @@ let hudN = 0;
 const FLAG = `<svg width="22" height="22" viewBox="0 0 22 22" role="img" aria-label="Finished"><path d="M4 2v19" stroke="#1d2433" stroke-width="4" stroke-linecap="round"/><path d="M4 2h16v11H4z" fill="#fff" stroke="#1d2433" stroke-width="2.4" stroke-linejoin="round"/><path d="M5 3h4v3H5zM13 3h4v3h-4zM9 6h4v3H9zM17 6h2v3h-2zM5 9h4v3H5zM13 9h4v3h-4z" fill="#1d2433"/></svg>`; // for racers who are home
 function hud(now) {
   { const w = $("watch"), k = spectating() ? G.watch : null; if (k) { if (w.textContent !== k.name) w.textContent = k.name; place({ el: $("c") }, w, k, cams[0], 3.7 + (k.bigS || 0) * 2.3); } else w.hidden = true; } // who the camera is following behind the results
-  hudN++; huds.forEach((h, i) => { const k = h.k; h.meter.firstChild.style.width = (k.drift ? clamp(k.meter, 0, 1) * 100 : 0) + "%"; h.meter.firstChild.className = k.meter > .5 ? "hot" : "";
+  hudN++; const hopT = G.t < 0 ? "Gas" : "Hop"; if ($("b-hop").textContent !== hopT) $("b-hop").textContent = hopT; huds.forEach((h, i) => { const k = h.k; const grid = G.t < 0 && !k.launched; h.meter.classList.toggle("grid", grid); h.meter.firstChild.style.width = (grid ? k.rev : k.drift ? clamp(k.meter, 0, 1) : 0) * 100 + "%"; h.meter.firstChild.className = (grid ? revved(k) : k.meter > .5) ? "hot" : "";
     const tg = !k.fin && !k.st ? stompTarget(k) : null; if (tg) place(h, h.ret, tg, cams[i], 3 + Math.sin(now / 90) * .2); else h.ret.hidden = true;
     const hs = G.karts.filter(o => o !== k); while (h.tags.children.length < hs.length) { const d = document.createElement("div"); d.className = "tag t o"; h.tags.append(d); } // names of nearby racers, fading out with distance
     [...h.tags.children].forEach((d, j) => { const o = hs[j], r = o ? Math.hypot(o.x - k.x, o.z - k.z) : 1e9; if (r > TAG_R || Math.abs(o.y - k.y) > 12 || o.cloak > 0 || o.st === 3 || (o.x - cams[i].position.x) ** 2 + (o.z - cams[i].position.z) ** 2 < 25) { d.hidden = true; return; } if (d.textContent !== o.name) d.textContent = o.name; d.style.opacity = clamp((TAG_R - r) / 8, 0, 1).toFixed(2); place(h, d, o, cams[i], 3.6 + o.bigS * 2.3); });
