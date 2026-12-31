@@ -39,6 +39,7 @@ function startRace(hs, attract) {
   clearRace(); setLevel(clamp(hs.m | 0, 0, LEVELS.length - 1)); Grass.reset(); T.crates.forEach(c => c.t = 0); T.clovers.forEach(c => c.t = 0); T.secrets.forEach(c => c.open = c.awake = false); T.crocs.forEach(c => { c.age = 99; c.tg = -1; });
   if (attract) Snd.menu(); else Snd.song(LV); G.attract = !!attract; G.raceId = hs.id; G.t = hs.t; G.laps = hs.lp; G.diff = hs.d; G.on = true; G.paused = false; G.cd = 9; G.doneT = 0; G.watch = null; $("res").classList.remove("left"); G.karts = hs.sl.map((s, i) => { const k = mkKart(i, s, hs.cup?.grid ? hs.cup.grid.indexOf(i) : i); if (s[0] === me() && s[4] != null) dropIn(k, s[4]); return k; }); refreshLocals();
   document.body.classList.toggle("racing", !attract); $("menu").hidden = !attract; $("huds").hidden = !!attract; $("res").hidden = true; $("feed").replaceChildren(); if (hs.cup && !attract) feed(`Cup race ${hs.cup.i} of ${hs.cup.n}`);
+  G.shot = -1; if (!attract) { $("introname").textContent = LEVELS[LV].name; $("introtag").textContent = LEVELS[LV].tag; }
   $("touch").hidden = !(!attract && matchMedia("(pointer:coarse)").matches); document.body.classList.toggle("touch", !$("touch").hidden);
 }
 function refreshLocals() { G.locals = G.attract ? [] : G.karts.filter(k => k.owner === me()).sort((a, b) => a.lp - b.lp); document.body.classList.toggle("split", G.locals.length > 1); buildHuds(); G.camS = [{}, {}]; }
@@ -65,7 +66,7 @@ function keepSlots(old) { // same line-up again: leavers' mowers go to bots, and
 }
 function cleanCup(c) { if (!c || !Array.isArray(c.pts) || !Array.isArray(c.used)) return null; const order = a => Array.isArray(a) && a.length === 8 && new Set(a).size === 8 && a.every(i => Number.isInteger(i) && i >= 0 && i < 8) ? a : null; return { n: clamp(c.n | 0, 1, 6), i: clamp(c.i | 0, 1, 6), used: c.used.slice(0, 6).filter(i => LEVELS[i]), pts: Array.from({ length: 8 }, (_, i) => clamp(c.pts[i] | 0, 0, 99)), last: order(c.last), grid: order(c.grid), over: c.over ? 1 : 0 }; }
 function hostStart(next) { const old = next && S.hs?.cup ? S.hs : null, cup = old ? { ...old.cup, i: old.cup.i + 1, used: [...old.cup.used, Opt.lv], grid: old.cup.last, last: null } : !next && Opt.cup ? { n: Opt.cup, i: 1, used: [Opt.lv], pts: Array(8).fill(0), last: null, over: 0 } : null;
-  S.finAt = S.vl = 0; S.hs = { cup, id: Math.random().toString(36).slice(2, 8), ph: 1, t: -4.2, m: Opt.lv, lp: Opt.laps, d: Opt.diff, sl: old ? keepSlots(old) : makeSlots(), vo: lastRace(cup) ? [] : ballot(Opt.lv, cup?.used), vt: null }; startRace(S.hs); }
+  S.finAt = S.vl = 0; S.hs = { cup, id: Math.random().toString(36).slice(2, 8), ph: 1, t: -INTRO - GRID, m: Opt.lv, lp: Opt.laps, d: Opt.diff, sl: old ? keepSlots(old) : makeSlots(), vo: lastRace(cup) ? [] : ballot(Opt.lv, cup?.used), vt: null }; startRace(S.hs); }
 
 // ---- map vote. The host draws three maps (hs.vo) and runs the clock (hs.vt, seconds left, null until everyone is in).
 // Each browser publishes its own vote as [race id, map], so it can change its mind until the clock runs out.
@@ -288,7 +289,7 @@ function physics(k, I, dt) {
   if (k.gy > G.t) I = { ...I, gas: true, brake: false }; const live = G.t >= 0; k.inv = Math.max(0, k.inv - dt); k.shield = Math.max(0, k.shield - dt); k.cutT = Math.max(0, k.cutT - dt); k.stompCd = Math.max(0, k.stompCd - dt); k.stT += dt; const loc = G.locals.includes(k);
   if (k.st === 3) { if (k.stT > 2.1) respawn(k); return; }
   if (k.st === 1 && k.stT > 1.15 || k.st === 2 && k.stT > 1.7 && k.ground) { k.st = 0; k.inv = 1.3; }
-  const ctl = live && !k.st; if (!live) { k.rev = clamp(k.rev + (I.gas ? dt / REV.up : -dt / REV.down), 0, 1); k.pa = I.a; k.pb = I.b; k.pi = I.i; k.steer = I.steer; return; }
+  const ctl = live && !k.st; if (!live) { k.rev = inIntro() ? 0 : clamp(k.rev + (I.gas ? dt / REV.up : -dt / REV.down), 0, 1); k.pa = I.a; k.pb = I.b; k.pi = I.i; k.steer = I.steer; return; }
   if (!k.launched) { k.launched = true; if (revved(k)) { boost(k, 1); if (loc) pop(k, "Perfect start!", 1); } else if (G.t < 1) k.sp = 0; }
   const aP = ctl && I.a && !k.pa, bP = ctl && I.b && !k.pb, iP = ctl && I.i && !k.pi; k.pa = I.a; k.pb = I.b; k.pi = I.i;
   if (k.cloak > 0) { k.cloak -= dt; if (k.cloak <= 0) { k.cloak = 0; if (loc) Snd.cloak(false); } }
@@ -535,6 +536,37 @@ function chase(cam, k, c, dt) {
   const v = !k.fin && k.I?.r ? -1 : 1, s = Math.sin(c.yaw) * v, z = Math.cos(c.yaw) * v; /* looking behind: the same shot from the other side, cut to at once */ let D = 9.2; const bg = k.bigS || 0; D *= 1 + bg * .31; let x = k.x - s * D, w = k.z - z * D, y = c.y + 4.1 + bg * 1.36; const pr = T.project(x, w, k.s, k.lat); if (!pr.q.gap) y = Math.max(y, T.height(pr.q, pr.q.c0 ? pr.lat : clamp(pr.lat, -12, 12)) + 1.6);
   if (cam.inC = caved(pr.q)) { [x, y, w] = caveCam(pr, y); const p2 = T.project(x, w, k.s, k.lat); if (caved(p2.q)) [x, y, w] = caveCam(p2, y); } cam.position.set(x, y, w); c.bk = (c.bk || 0) + ((k.q.c0 ? 0 : k.q.bk || 0) - (c.bk || 0)) * (1 - Math.exp(-5 * dt)); cam.up.set(-k.q.rx * c.bk * .4, 1, -k.q.rz * c.bk * .4); /* lean a little with the road */ cam.lookAt(k.x + s * 4, c.y + 1.5 + bg * .8, k.z + z * 4); cam.fov = c.fov * (G.locals.length > 1 ? .82 : cam.aspect < .8 ? 1.12 : 1); cam.updateProjectionMatrix();
 }
+// ---- level introduction: before the countdown the camera flies over three places on the track, then fades to the grid.
+// It runs on the race clock (which starts at -INTRO - GRID), so everyone in a room sees it together, and pausing holds it.
+const INTRO = 5, GRID = 4.2, inIntro = () => !G.attract && G.t < -GRID;
+// per level: u where the shot starts, how many track steps it flies, sideways offset from and to, height above the road from and to
+const FLY = {
+  "Clover Hollow": [[2.7, 24, -7, 3, 15, 10], [12.6, 24, -7, 3, 15, 10], [17.8, 24, 9, -4, 16, 11]],
+  "Stunt Bay": [[4.8, 26, -12, 2, 15, 10], [7.5, 22, 9, 0, 17, 12], [24.2, 26, -6, 4, 16, 10]],
+  "Greenhouse Glasshouse": [[4.8, 26, 6, -4, 13, 9], [11.2, 26, -7, 3, 13, 10], [30.6, 26, 5, -3, 13, 8]],
+  "Pumpkin Patch": [[4, 24, 7, -3, 14, 9], [10.3, 24, 9, 2, 16, 10], [15.9, 24, -6, 3, 15, 10]],
+  "Frosty Allotment": [[4.2, 20, 8, 0, 16, 11], [6.6, 24, -7, 3, 14, 9], [12.3, 26, 8, -4, 15, 9]],
+  "Fairway Frenzy": [[.6, 24, 7, 0, 15, 10], [12.2, 24, 8, -3, 15, 11], [15, 20, -8, 0, 16, 11]],
+  "Midnight Gnome Village": [[7, 24, -6, 3, 14, 9], [10, 24, -7, 2, 15, 10], [28.6, 24, 6, -3, 14, 9]],
+  "Drain Lane": [[3.4, 26, -6, 3, 14, 9], [11, 21, 0, 0, 13, 10], [19.95, 24, -3, 2, 8, 6]],
+  "Mowsozoic Valley": [[8, 24, -8, -3, 14, 10], [13.4, 24, 7, -2, 15, 10], [20, 24, -5, 2, 14, 11]],
+  "Sandbox Showdown": [[3.3, 24, -5, 1, 17, 11], [17, 26, -7, 3, 14, 10], [22.1, 26, 8, -3, 14, 10]],
+  "Croc Hollow": [[6.75, 20, 7, 3, 13, 9], [7.8, 24, -7, 3, 13, 8], [12.5, 22, 9, 2, 15, 11]],
+  "Rusty Rake Funfair": [[2.8, 22, -7, 0, 15, 9], [17.4, 26, 8, -3, 15, 11], [25, 24, 6, -2, 15, 10]],
+};
+// the middle of the road, evened out along its length so that the camera does not copy every bump and jump ramp
+function midRoad(s) { const p = [0, 0, 0, 0, 0]; for (let i = -10; i <= 10; i += 2) { const q = T.at(s + i); [q.x, q.y, q.z, q.rx, q.rz].forEach((v, j) => p[j] += v / 11); } return p; }
+function flyover(cam) {
+  const shots = FLY[T.D.name] || [.15, .45, .75].map(f => [T.P[Math.floor(LEN * f)].u, 24, -6, 3, 15, 10]), v = clamp((G.t + GRID + INTRO) / INTRO, 0, .9999) * shots.length, n = Math.floor(v), f = v - n, [u, go, l0, l1, h0, h1] = shots[n];
+  if (n !== G.shot) { G.shot = n; cam.und = undefined; } // a cut: take on the new place's light at once
+  const s = T.iu(u) + go * f, a = midRoad(s), b = midRoad(s + 26), e = smooth(0, 1, f), l = lerp(l0, l1, e);
+  cam.inC = false; cam.up.set(0, 1, 0); cam.position.set(a[0] + a[3] * l, a[1] + lerp(h0, h1, e), a[2] + a[4] * l); cam.lookAt(b[0], b[1] + 2, b[2]); cam.fov = cam.aspect < .8 ? 72 : 60; cam.updateProjectionMatrix();
+}
+function introUI() { // black at the very start, at the end of the last shot, and lifting off the grid
+  const on = inIntro(), t = G.t + GRID + INTRO, k = G.attract ? 0 : clamp(on ? Math.max(1 - t / .35, (t - INTRO + .5) / .45) : 1 - (t - INTRO) / .7, 0, 1); document.body.classList.toggle("intro", on); $("intro").hidden = !on; $("fade").hidden = !k; $("fade").style.opacity = k.toFixed(3);
+  if (!on && G.shot >= 0) { G.shot = -1; for (const c of cams) c.und = undefined; }
+}
+
 // behind the menu: follow the picked racer (player two's while they choose), from a new angle every seven seconds
 const reel = { ch: -1, t: 0 };
 function showreel(cam, t) { const ch = view === "split" ? Opt.char2 : Opt.char, k = G.karts.find(k => k.ch === ch) || G.karts[0]; if (!k) return; if (reel.ch !== ch) { reel.ch = ch; reel.t = t; } shoot(cam, k, t - reel.t, k.mv, $("v-" + view)); }
@@ -664,9 +696,9 @@ function advance(now) { let dt = Math.min(.25, (now - last) / 1000); last = now;
 function frame(now) {
   requestAnimationFrame(frame); if (now <= last) return; const dt = Math.min(.05, advance(now)); if (!G.paused) T0 += dt; U.uTime.value = T0;
   if (!G.paused) { for (const k of G.karts) drawKart(k, dt, T0); storms(dt, T0); $("zap").style.opacity = G.zap > 0 ? (G.zap * G.zap * .75).toFixed(2) : 0; world.anim(T0, dt); world.bales(G.t); world.hazards(G.t, dt); fumes(dt); Parts.step(dt); }
-  const sp = spectating(), n = sp ? 1 : Math.max(1, G.locals.length); document.body.classList.toggle("spec", sp); renderer.setScissorTest(n > 1); 
-  for (let i = 0; i < n; i++) { const cam = cams[i], h = Math.floor(H / n), y = n > 1 ? (1 - i) * h : 0; cam.aspect = W / h; if (sp) spectate(cam, T0, dt); else if (G.attract || !G.locals[i]) showreel(cam, T0); else if (!G.paused) chase(cam, G.locals[i], G.camS[i], dt); renderer.setViewport(0, y, W, h); renderer.setScissor(0, y, W, h); U.uSnap.value.set(W / 2, h / 2); mood(cam, cam.position.y); darken(); if (!i) Snd.under(G.attract ? 0 : cam.und || 0); Parts.mat.uniforms.uH.value = h * .9; world.sky.position.copy(cam.position); cam.updateMatrixWorld(); renderer.setClearColor(U.uFog.value); renderer.clear(); renderer.render(scene, cam); }
-  hud(now); for (let i = 0; i < 2; i++) { const k = sp ? i ? null : G.watch : G.locals[i]; Snd.engine(i, !!k && !G.paused && k.st !== 3, k ? Math.abs(k.sp) : 0, k?.boost > 0, k?.cutT > 0, k?.big > 0, k && G.t < 0 ? k.rev : -1, !!k && G.t < 0 && revved(k), !!k?.I?.gas); }
+  introUI(); const sp = spectating(), fly = inIntro(), n = sp || fly ? 1 : Math.max(1, G.locals.length); document.body.classList.toggle("spec", sp); renderer.setScissorTest(n > 1); 
+  for (let i = 0; i < n; i++) { const cam = cams[i], h = Math.floor(H / n), y = n > 1 ? (1 - i) * h : 0; cam.aspect = W / h; if (fly) flyover(cam); else if (sp) spectate(cam, T0, dt); else if (G.attract || !G.locals[i]) showreel(cam, T0); else if (!G.paused) chase(cam, G.locals[i], G.camS[i], dt); renderer.setViewport(0, y, W, h); renderer.setScissor(0, y, W, h); U.uSnap.value.set(W / 2, h / 2); mood(cam, cam.position.y); darken(); if (!i) Snd.under(G.attract ? 0 : cam.und || 0); Parts.mat.uniforms.uH.value = h * .9; world.sky.position.copy(cam.position); cam.updateMatrixWorld(); renderer.setClearColor(U.uFog.value); renderer.clear(); renderer.render(scene, cam); }
+  hud(now); for (let i = 0; i < 2; i++) { const k = sp ? i ? null : G.watch : G.locals[i]; Snd.engine(i, !!k && !fly && !G.paused && k.st !== 3, k ? Math.abs(k.sp) : 0, k?.boost > 0, k?.cutT > 0, k?.big > 0, k && G.t < 0 ? k.rev : -1, !!k && G.t < 0 && revved(k), !!k?.I?.gas); }
 }
 // a hidden tab still has to run its mower (and, for a host, the bots)
 try { const w = new Worker(URL.createObjectURL(new Blob(["setInterval(()=>postMessage(0),40)"], { type: "text/javascript" }))); w.onmessage = () => { if (document.hidden && S.net && !(S.net instanceof Net.SoloLink)) advance(performance.now()); }; } catch {}
